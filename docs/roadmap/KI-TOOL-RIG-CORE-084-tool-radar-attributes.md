@@ -10,7 +10,7 @@ blocks: []
 blocked_by: []
 baseline_ref: null
 created_at: 2026-11-24T12:02:30Z
-updated_at: 2026-11-26T03:00:00Z
+updated_at: 2026-12-01T00:33:35Z
 ---
 
 # KI-TOOL-RIG-CORE-084: Tool radar attributes
@@ -31,3 +31,5 @@ Kris asked on 6 November 2026 for tools-rig to take this up (RIG-RADAR-ATTRIBUTE
 ## Discussion
 
 Planning settles how the sector relates to `category`, and treats the export as a versioned publication contract change. When it lands, personal.site-rig and chezmoi are told along the tree, as its rollout (ki.tools reset map, 26 November 2026). Captured as triage for Kris to adopt or cancel.
+
+Site side parked (SITE-RIG-PARK a, Kris, 30 November 2026; RIG-LINE a, 1 December 2026): personal.site-rig has closed, so the site's share now waits as triage on the apps-ninja.midnight.rig roadmap, to be told there rather than to the package: attribute filters by purpose and install method, and the held radar view, badge and filter (RADAR-BADGE a), all waiting on this record's ring, sector, purpose and install-method export.
