@@ -2,6 +2,24 @@
 
 Use this guide to review an existing Rig setup before changing configuration or scheduled operations. The [command guide](commands.md) describes the current CLI; unknown command names print a syntax error and current usage.
 
+## Move from v0.8.0 to v0.9.0
+
+The v0.9.0 candidate is unpublished. These notes describe its changes since v0.8.0. No command is removed, and this range introduces no mandatory configuration or persisted-state migration, but a `skills-cli` source that carries an unsupported suffix now fails validation.
+
+### Review skills-cli sources
+
+A `skills-cli` skill can now pin a release version or a full 40-character commit SHA, either with the new `version` field or as a suffix on its source, `owner/repo@v3.2.0` or `owner/repo#v3.2.0`. Rig splits the suffix off, compares the plain source with what the Skills CLI records, and installs `skills add SOURCE#VERSION`. A skill whose source already carried such a suffix used to report `source-mismatch` and reinstall on every apply; it now observes as pinned. [Pin a skill version](skills.md#pin-a-skill-to-a-version) describes the field, the suffix forms and the observation details.
+
+Validation now refuses a source suffix or `version` that is not a release version or full commit SHA, such as a branch name or shortened commit, and a suffix that disagrees with `version`. It also refuses `owner/repo@name` when `name` is not version-shaped, because the Skills CLI reads that form as a skill filter: move the name to `source-skill`. Run `rig doctor` before the first apply and correct any skill it names.
+
+### Expect apply to leave skills alone
+
+An apply now observes each `skills-cli` skill first and runs no `skills add` for one already present as declared. A full `rig apply` therefore no longer reinstalls, and so quietly advances, every Skills CLI skill. Run `rig upgrade` to advance unpinned skills; it reports a pinned skill as `skipped` with `pinned:VERSION`. A pinned skill installed at another ref reports `version-mismatch` until the next apply reinstalls it at the declared version.
+
+### Give scheduled jobs the Skills CLI state directory
+
+The Skills CLI and Rig both find the global skill lock through `XDG_STATE_HOME`. A scheduled job that runs `rig` or `skills` needs the same `XDG_STATE_HOME` as the interactive shell in its `environment`. Without it, a pinned skill reads `pin-unverifiable:lock-missing` and `skills update` finds no installed skills to update. Review each scheduled job declaration before relying on scheduled updates.
+
 ## Move from v0.7.0 to v0.8.0
 
 These notes describe v0.8.0's changes since v0.7.0; the sections below also cover older transitions. No command is removed, and this range introduces no mandatory configuration or persisted-state migration.
