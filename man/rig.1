@@ -1006,7 +1006,10 @@ and, for
 .B skills-cli
 only, a
 .B version
-naming the Git tag, branch or commit to pin. A pinned skill is installed at
+naming the release version, such as
+.BR v3.2.0 ,
+or full 40-character commit SHA to pin; a branch name is refused.
+A pinned skill is installed at
 that ref, observed against the ref the Skills CLI records in its global lock,
 and skipped by
 .BR "rig upgrade" .

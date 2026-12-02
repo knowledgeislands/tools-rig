@@ -14,7 +14,7 @@ blocks: []
 blocked_by: []
 baseline_ref: 4e97b4b66bf49a34055201b581e8a5584ad3e275
 created_at: 2026-12-02T06:30:00Z
-updated_at: 2026-12-02T06:51:22Z
+updated_at: 2026-12-02T06:58:42Z
 ---
 
 # KI-TOOL-RIG-CORE-088: Pin skill versions
@@ -43,8 +43,8 @@ No skill needs pinning now: Archify stays on its latest version, declared as `so
 
 ## Plan decisions
 
-- **A `version` field, not an `@tag` on `source`.** The skills CLI reads `owner/repo@X` as a version pin only when `X` looks like a semantic version or a full commit, and as a skill filter otherwise, so `@main` or `@release-2026` would silently select a skill named `main`; the CLI also records the source without the suffix. A separate `version` keeps `source` byte-for-byte what the CLI records, leaves the exact source compare, unmanaged inventory and public export untouched, and sits beside Rig's existing `install.version` for tools. `version` is accepted only with `authority = "skills-cli"`. A `skills-cli` source carrying a `#ref` fragment or an `owner/repo@suffix` is refused with a message naming `version` and `source-skill`, since that form can never observe as `present`.
-- **Install passes the CLI's own ref form.** Apply runs `skills add <source>#<version> --global --skill <name> ...`, the form the CLI itself writes when it reinstalls a locked skill (`formatSourceInput`), which accepts any tag, branch or commit.
+- **A `version` field, not an `@tag` on `source`.** The skills CLI reads `owner/repo@X` as a version pin only when `X` looks like a semantic version or a full commit, and as a skill filter otherwise, so `@main` or `@release-2026` would silently select a skill named `main`; the CLI also records the source without the suffix. A separate `version` keeps `source` byte-for-byte what the CLI records, leaves the exact source compare, unmanaged inventory and public export untouched, and sits beside Rig's existing `install.version` for tools. `version` is accepted only with `authority = "skills-cli"`, and only as a ref that does not move: the CLI's own version shape (`isVersionPin`: optional `v`, two or more dot-separated numbers, optional `-prerelease` and `+build`) or a full 40-character commit (`isCommitSha`). A branch is refused with a message naming both forms (review follow-up, 2 December 2026). A `skills-cli` source carrying a `#ref` fragment or an `owner/repo@suffix` is refused with a message naming `version` and `source-skill`, since that form can never observe as `present`.
+- **Install passes the CLI's own ref form.** Apply runs `skills add <source>#<version> --global --skill <name> ...`, the form the CLI itself writes when it reinstalls a locked skill (`formatSourceInput`), which accepts any ref.
 - **The installed version comes from the CLI's global lock.** Read-only inspection of skills 1.9.1 on `sol`: `skills list --global --json` reports `name`, `path`, `agents`, `source`, `sourceUrl`, `sourceType`, `renamedFrom` and `status`, and no ref or version. The CLI's global lock, `$XDG_STATE_HOME/skills/.skill-lock.json` when `XDG_STATE_HOME` is set and `~/.agents/.skill-lock.json` otherwise (`getSkillLockPath`), is a JSON object with `"version": 3` and a `skills` map whose entries carry `source`, `sourceType`, `sourceUrl`, `ref` (written only when the install named one), `commit`, `skillPath`, `skillFolderHash`, `installedAt` and `updatedAt`. Rig reads that file with the same path rule, bounded and without invoking anything, and compares the entry's `ref` with the declared `version` exactly. The skill's own files are not used: their version metadata, such as Archify's `skill-release.json`, is skill-specific.
 - **When Rig cannot tell.** A pinned skill whose lock is absent, unreadable, larger than 1 MiB, malformed, older than lock version 3, or without an entry for the skill observes `unavailable` with `pin-unverifiable:<reason>`; doctor's action is `inspect-native-authority`. Apply reinstalls the pin in that case, which is idempotent. An unpinned skill keeps today's observation when the lock is unreadable.
 - **Findings.** A pinned skill at its pin is `present` with `verified-pin:<version>`. A pinned skill installed at another ref or none is `drifted` with `version-mismatch:installed=<ref or ->`. An unpinned skill whose lock still records a ref, as after a pin is removed, is `drifted` with the same detail, because `skills update` keeps fetching a recorded ref. Doctor gives both `reinstall-declared-version-with-rig-apply`.
@@ -58,7 +58,7 @@ No skill needs pinning now: Archify stays on its latest version, declared as `so
 
 ## Steps
 
-- [x] Accept `version` on `[skill.ID]` in the field-kind and TOML-type tables; validate it in `rig_validate_skill` (only with `skills-cli`; safe ref characters; no `..`), and refuse a `skills-cli` source with a `#` fragment or an `owner/repo@suffix`.
+- [x] Accept `version` on `[skill.ID]` in the field-kind and TOML-type tables; validate it in `rig_validate_skill` (only with `skills-cli`; a release version or full commit SHA, never a branch), and refuse a `skills-cli` source with a `#` fragment or an `owner/repo@suffix`.
 - [x] Add a bounded, read-only reader of the skills CLI global lock, using the CLI's path rule, cached once per run, yielding each entry's name and `ref` and a status for absent, oversize, malformed and unsupported locks.
 - [x] Compare the lock's `ref` with the declared `version` in `rig_observe_skill` and report `verified-pin`, `version-mismatch` and `pin-unverifiable` as planned; flag a stray ref on an unpinned skill.
 - [x] Install `<source>#<version>` in `rig_apply_skill` and skip the native call when the skill observes `present`.
@@ -79,7 +79,7 @@ No skill needs pinning now: Archify stays on its latest version, declared as `so
 
 The complete gate in [Develop Rig](../guides/developer/README.md#verify-the-repository) passes: `ki repo audit --repo .`, ShellCheck, `bash -n`, `scripts/assemble-rig --check`, `scripts/benchmark-rig`, `scripts/smoke-native-providers`, `bats tests/ </dev/null`, `mandoc -T lint man/rig.1` and `git diff --check`. Acceptance criteria, each proved by an isolated Bats case:
 
-1. `version = "v3.2.0"` on a `skills-cli` skill validates; on any other authority, with an unsafe value, or beside a `#`/`@` source it fails with a named message.
+1. `version = "v3.2.0"`, `3.2`, `3.2.0-rc.1+build.5` or a full commit SHA on a `skills-cli` skill validates; on any other authority, as a branch name, short commit or other non-version value, or beside a `#`/`@` source it fails with a message naming the fix.
 2. Apply of a missing pinned skill invokes `add <source>#v3.2.0 --global --skill <name> ...`.
 3. With the inventory present and the lock recording `ref: "v3.2.0"`, status reports `present` / `verified-pin:v3.2.0` and apply invokes no `add`.
 4. A lock recording another ref or none reports `drifted` / `version-mismatch:installed=...`, doctor names the reinstall action, and apply reinstalls the pin.
@@ -135,7 +135,7 @@ Every command in [Develop Rig](../guides/developer/README.md#verify-the-reposito
 - `ki repo audit --repo .`: PASS=16 WARN=2 FAIL=0; both warnings (`maturity`, `docs/_index.md`) and the roadmap's project-rollout warnings are pre-existing.
 - ShellCheck over `bin/rig`, `install.sh`, `src/rig/*.bash` and the scripts: clean. `bash -n` on each: clean. `scripts/assemble-rig --check`: clean.
 - `scripts/benchmark-rig`: within budget (show-item 2s, show 2s, show-all 1s, status 3s). `scripts/smoke-native-providers`: pass.
-- `bats tests/ </dev/null`: 658 of 658 pass, including the seven new cases covering acceptance criteria 1 to 8.
+- `bats tests/ </dev/null`: 658 of 658 pass, including the seven new cases covering acceptance criteria 1 to 8. Rerun after the review follow-up below.
 - `mandoc -T lint man/rig.1` and `git diff --check`: clean.
 - The lock parser was also run read-only under `/bin/bash` 3.2.57 against a scratch copy of the real lock with a `ref` added and a decoy `ref` under `dismissed`: it returned `archify=v3.2.0`, `caveman=` and ignored the decoy, in under 0.1s.
 
@@ -143,11 +143,13 @@ Every command in [Develop Rig](../guides/developer/README.md#verify-the-reposito
 
 - The installed-ref source is the Skills CLI's private lock layout (version 3, as written by skills 1.9.1). A future CLI that moves the lock or stops writing `ref` makes pinned skills `unavailable` (never wrongly `present`), and the reader would then need updating.
 - Observe-first apply changes behaviour for every `skills-cli` skill, not only pinned ones: an unpinned present skill is no longer re-added, and so no longer quietly advanced, by `rig apply`. This matches RIG-ORCH-032 ("only `rig upgrade` MAY advance"), but it is broader than the record's literal boundary and is for Kris to confirm at review.
+- Review follow-up, 2 December 2026: a blind review found that `version` accepted a branch, which would observe as `present` while the branch moved on and which `rig upgrade` would skip. Validation now accepts only the Skills CLI's own version shape or a full commit SHA, and the error names both forms. The lock was checked first for a way to tell a branch from a tag: it records `ref` as typed and the resolved `commit`, but no ref type, and a branch and a tag both resolve to one commit, so the lock cannot tell them apart without a network call; the shape rule was chosen. A tag named like a branch (`release-2026`) is now refused too; its commit SHA pins it instead.
+- Scheduled jobs: Rig's launchd plists carry only the declaration's `environment`. Kris's `scheduled-job.rig-update` sets `HOME` and `PATH` but not `XDG_STATE_HOME`, so in that job the Skills CLI and Rig both look for the lock under `~/.agents/`. The live log shows the effect today, unpinned: `skills update` prints "No installed skills found matching: archify" and Rig records the task `completed`. The fix belongs in chezmoi's declaration (proposed in the delivery report, not applied); the skills guide now says a job running `rig` or `skills` needs the shell's `XDG_STATE_HOME`. A Rig follow-up could treat that CLI message as a failed update rather than `completed`; it needs its own record if wanted.
 - The new source refusal makes a configuration with an `@`- or `#`-suffixed `skills-cli` source fail to load. Neither live machine has one today (Archify is declared without a suffix), but a release note should say so.
 
 ### Post-change review
 
-The goal holds: a pinned skill installs at its ref, observes `present` at it, is not reinstalled by apply and is left alone by upgrade, and doctor and `show` disclose the pin. Scope stayed within the plan; the one broadening, observe-first apply for unpinned skills, was decided in planning and is named above. Regression risk is low and covered: unpinned observation is unchanged when the lock is absent, the existing skills, history and isolation suites pass, and the lock is read without invoking anything. Ready for acceptance subject to Kris's view on the two behaviour changes above.
+The goal holds: a pinned skill installs at its ref, observes `present` at it, is not reinstalled by apply and is left alone by upgrade, and doctor and `show` disclose the pin. Scope stayed within the plan; the one broadening, observe-first apply for unpinned skills, was decided in planning and is named above. Regression risk is low and covered: unpinned observation is unchanged when the lock is absent, the existing skills, history and isolation suites pass, and the lock is read without invoking anything. Ready for acceptance subject to Kris's view on the two behaviour changes above and on the chezmoi environment fix for scheduled jobs.
 
 ### Mini recap
 

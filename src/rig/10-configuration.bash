@@ -2060,14 +2060,15 @@ rig_skills_cli_source_has_suffix() {
   return 1
 }
 
-# A pinned version is one Git ref: a tag, branch or commit in safe characters.
+# A pin must not move, so a version is a release version or a full commit, never
+# a branch. The shapes are the Skills CLI's own isVersionPin and isCommitSha tests.
 rig_valid_skill_version() {
   local version
 
   version=$1
-  [ -n "$version" ] && [ "${#version}" -le 200 ] || return 1
-  case "$version" in -*|*..*|*/|/*|*//*|*.lock) return 1 ;; esac
-  [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._/+-]*$ ]]
+  [ "${#version}" -le 200 ] || return 1
+  [[ "$version" =~ ^v?[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] && return 0
+  [[ "$version" =~ ^[0-9A-Fa-f]{40}$ ]]
 }
 
 rig_validate_skill() {
@@ -2105,7 +2106,8 @@ rig_validate_skill() {
     version=$RIG_VALUE
     [ "$authority" = skills-cli ] ||
       rig_fail "[$section_name] field 'version' is supported only for authority 'skills-cli'" || return
-    rig_valid_skill_version "$version" || rig_fail "[$section_name] has invalid version '$version'" || return
+    rig_valid_skill_version "$version" ||
+      rig_fail "[$section_name] has invalid version '$version'; pin a release version such as 'v1.2.3' or a full 40-character commit SHA, never a branch" || return
   fi
   if [ "$authority" = local ]; then
     case "$source" in /*|\~/*|\$HOME/*) ;; *)

@@ -38,7 +38,7 @@ Keep `source` to the repository alone. The Skills CLI records a source without a
 
 ## Pin a skill to a version
 
-Add `version` to a `skills-cli` skill to hold it at one Git tag, branch or commit:
+Add `version` to a `skills-cli` skill to hold it at one release version or one commit:
 
 ```toml
 [skill.archify]
@@ -53,11 +53,15 @@ platforms = ["macos"]
 runtimes = ["claude-code", "codex"]
 ```
 
+`version` takes a release version, such as `v3.2.0`, `3.2` or `3.2.0-rc.1`, or a full 40-character commit SHA. Rig refuses a branch name such as `main`, or a shortened commit, because a branch moves on while the pin would still look current and `rig upgrade` would skip it; to follow a branch, leave `version` out.
+
 `rig apply` installs the skill with `skills add tt-a1i/archify#v3.2.0`, the form the Skills CLI itself uses for a ref. `skills list` does not report the ref, so Rig reads it from the Skills CLI's global lock, `$XDG_STATE_HOME/skills/.skill-lock.json` when `XDG_STATE_HOME` is set and `~/.agents/.skill-lock.json` otherwise, without running anything:
 
 - At its pin, the skill is `present` with `verified-pin:v3.2.0`, and apply leaves it alone.
 - At another ref, or none, it is `drifted` with `version-mismatch:installed=REF`; `rig doctor` gives the action `reinstall-declared-version-with-rig-apply`, and the next apply reinstalls the pin.
 - When the lock is absent, unreadable, malformed, of an older format or has no entry for the skill, it is `unavailable` with `pin-unverifiable:REASON` rather than guessed; apply reinstalls the pin, which is harmless.
+
+The lock's place depends on `XDG_STATE_HOME`, for the Skills CLI and for Rig alike. A scheduled job that runs `rig` or `skills` therefore needs the same `XDG_STATE_HOME` as your shell in its `environment`: without it both look in `~/.agents/`, a pinned skill reads as `pin-unverifiable:lock-missing`, and `skills update` finds no installed skills to update.
 
 `rig upgrade` reports a pinned skill as `skipped` with `pinned:v3.2.0` and does not ask the Skills CLI to update it. To move the pin, change `version` and run `rig apply`. To unpin, remove `version` and run `rig apply`: until the skill is reinstalled without a ref, Rig reports it as drifted, because the Skills CLI would otherwise keep updating it at the old ref. `rig show skill:ID` reports the pin on its `Version:` line, `-` when there is none.
 

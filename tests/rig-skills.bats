@@ -333,7 +333,7 @@ write_skills_lock() {
     '  "dismissed": {"caveman": {"ref": "decoy"}}' '}' >"$TEST_HOME/.agents/.skill-lock.json"
 }
 
-@test "skill version validates only as a safe ref on skills-cli without a source suffix" {
+@test "skill version validates only as a release version or full commit on skills-cli without a source suffix" {
   write_skill_config
   pin_caveman
   run "$RIG" show skill:caveman
@@ -345,13 +345,25 @@ write_skills_lock() {
   [ "$status" -eq 0 ]
   [[ "$output" == *'Version: -'* ]] || false
 
-  for bad in '-v1' 'v1..2' 'v1 2' 'v1/' 'v1.lock' 'v1#2' 'v1@2'; do
+  # A branch moves, so only the Skills CLI's version and full-commit shapes pin.
+  for good in '3.2' 'v3.2.0' 'v3.2.0-rc.1+build.5' '47c61be2d10a354f0c5cbe2b90959d24c06b16c6' \
+    '47C61BE2D10A354F0C5CBE2B90959D24C06B16C6'; do
+    write_skill_config
+    sed "s|^source = \"JuliusBrussee/caveman\"\$|&\nversion = \"$good\"|" "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/good.toml"
+    mv "$CONFIG_HOME/good.toml" "$CONFIG_HOME/rig.toml"
+    run "$RIG" show skill:caveman
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Version: $good"* ]] || false
+  done
+
+  for bad in 'main' 'release-2026' 'stable' 'v3' '3' 'v3.x' '47c61be' 'v1..2' 'v1 2' '-v1.2' 'v1.2#3' 'v1.2@3' \
+    'refs/tags/v1.2.0' '47c61be2d10a354f0c5cbe2b90959d24c06b16c6a'; do
     write_skill_config
     sed "s|^source = \"JuliusBrussee/caveman\"\$|&\nversion = \"$bad\"|" "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/bad.toml"
     mv "$CONFIG_HOME/bad.toml" "$CONFIG_HOME/rig.toml"
     run "$RIG" show
     [ "$status" -eq 2 ]
-    [[ "$output" == *"has invalid version '$bad'"* ]] || false
+    [[ "$output" == *"has invalid version '$bad'; pin a release version such as 'v1.2.3' or a full 40-character commit SHA, never a branch"* ]] || false
   done
 
   write_skill_config
