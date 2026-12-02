@@ -1000,8 +1000,23 @@ string array. Optional fields are
 .BR runtimes ,
 .BR requires ,
 .BR profiles ,
-and reviewed HTTP or HTTPS
-.BR public-source .
+reviewed HTTP or HTTPS
+.BR public-source ,
+and, for
+.B skills-cli
+only, a
+.B version
+naming the Git tag, branch or commit to pin. A pinned skill is installed at
+that ref, observed against the ref the Skills CLI records in its global lock,
+and skipped by
+.BR "rig upgrade" .
+A
+.B skills-cli
+source must not carry a
+.B #ref
+or
+.B @
+suffix.
 Authorities
 .BR skills-cli ,
 .BR ki ,

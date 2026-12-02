@@ -664,6 +664,14 @@ rig_run_lifecycle_tasks() {
           continue
         fi
       fi
+      # A pinned skill stays at its declared version; `skills update` is not asked.
+      if [ "$action" = upgrade ] && [[ "$binding" == skill.* ]] && rig_get_value "$binding" version; then
+        RIG_LIFECYCLE_EXECUTABLES[$index]=-
+        RIG_LIFECYCLE_DETAILS[$index]=pinned:$RIG_VALUE
+        rig_progress_result skipped "$provider:$label"
+        index=$((index + 1))
+        continue
+      fi
       RIG_LIFECYCLE_PREFLIGHT_DETAIL=
       RIG_LIFECYCLE_PREFLIGHT_SOFT=1
       rig_preflight_lifecycle_task "$action" "$provider" "$binding"
@@ -718,6 +726,10 @@ rig_run_lifecycle_tasks() {
       skipped=$((skipped + 1))
     elif [ "${RIG_LIFECYCLE_DETAILS[$index]-}" = self-updating ]; then
       row=$(printf '%s\t%s\tskipped\tself-updating' "$label" "$provider")
+      printf '%s\n' "$row"
+      skipped=$((skipped + 1))
+    elif [[ "${RIG_LIFECYCLE_DETAILS[$index]-}" == pinned:* ]]; then
+      row=$(printf '%s\t%s\tskipped\t%s' "$label" "$provider" "${RIG_LIFECYCLE_DETAILS[$index]}")
       printf '%s\n' "$row"
       skipped=$((skipped + 1))
     elif [ -n "${RIG_LIFECYCLE_DETAILS[$index]-}" ]; then

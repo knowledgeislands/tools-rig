@@ -346,11 +346,11 @@ _Evidence:_ `rig_load_listeners`, `rig_print_unmanaged_listeners`, and private-p
 
 ### RIG-ORCH-032 — User-level skill authority lifecycle
 
-Rig MUST materialise full apply plans in tools → skills → resources order and MUST expose `skills` as an explicit scope. Skills CLI operations MUST invoke a deliberately installed `skills` executable directly with literal arguments and bounded JSON parsing, never unqualified `npx`; KI MUST NOT be invoked; local authority MUST canonicalise real non-symlink source and runtime roots, enforce component containment, revalidate immediately before mutation, and create only a missing leaf symlink without replacing a collision; runtime and plugin authorities MUST be observation-only. Only `rig upgrade` MAY advance selected Skills CLI skills. Profile deselection MUST NOT update or remove skills.
+Rig MUST materialise full apply plans in tools → skills → resources order and MUST expose `skills` as an explicit scope. Skills CLI operations MUST invoke a deliberately installed `skills` executable directly with literal arguments and bounded JSON parsing, never unqualified `npx`; KI MUST NOT be invoked; local authority MUST canonicalise real non-symlink source and runtime roots, enforce component containment, revalidate immediately before mutation, and create only a missing leaf symlink without replacing a collision; runtime and plugin authorities MUST be observation-only. Apply MUST observe each Skills CLI skill first and invoke nothing for one that is `present`; it MUST install a skill declaring `version` as `skills add SOURCE#VERSION`, the Skills CLI's own ref form. Only `rig upgrade` MAY advance selected Skills CLI skills, and it MUST report a pinned skill `skipped` with `pinned:VERSION` without invoking `skills update` for it. Profile deselection MUST NOT update or remove skills.
 
 _Conformance:_ conforming
 
-_Verify:_ Isolated Bats fakes prove literal CLI arguments, no KI invocation, canonical local containment and collision preservation, tools → skills → resources ordering, explicit update, and absence of removal in apply and upgrade.
+_Verify:_ Isolated Bats fakes prove literal CLI arguments, pinned `SOURCE#VERSION` installs, no reinstall of a present skill, the upgrade skip for a pin, no KI invocation, canonical local containment and collision preservation, tools → skills → resources ordering, explicit update, and absence of removal in apply and upgrade.
 
 _Evidence:_ `rig_preflight_skills`, `rig_apply_skill`, `rig_run_skill_apply`, `rig_collect_lifecycle_tasks`, and `tests/rig-skills.bats` implement and verify the lifecycle.
 

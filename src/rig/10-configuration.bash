@@ -63,6 +63,10 @@ rig_model_reset() {
   RIG_SKILLS_INVENTORY_LOADED=0
   RIG_SKILLS_INVENTORY_STATUS=
   RIG_SKILLS_INVENTORY_DETAIL=
+  RIG_SKILLS_LOCK_NAMES=()
+  RIG_SKILLS_LOCK_REFS=()
+  RIG_SKILLS_LOCK_LOADED=0
+  RIG_SKILLS_LOCK_STATUS=
   RIG_LISTENER_PORTS=()
   RIG_LISTENER_SCOPES=()
   RIG_LISTENER_COMMANDS=()
@@ -275,7 +279,7 @@ rig_field_kind() {
     firewall:name|firewall:purpose|firewall:rationale|firewall:provider|firewall:locator|\
     tool:name|tool:category|tool:purpose|tool:rationale|tool:provides|\
     skill:name|skill:purpose|skill:rationale|skill:authority|skill:source|\
-    skill:source-skill|skill:trust|skill:public-source|\
+    skill:source-skill|skill:trust|skill:public-source|skill:version|\
     profile:name|profile:purpose|profile:kind|\
     tool:install-provider|tool:install-kind|tool:install-locator|\
     tool:install-destination|tool:install-checksum|tool:updates|tool:variant:*:updates|\
@@ -404,7 +408,7 @@ rig_toml_field() {
     firewall:name|firewall:purpose|firewall:rationale|firewall:provider|firewall:locator|\
     tool:name|tool:category|tool:purpose|tool:rationale|tool:provides|\
     skill:name|skill:purpose|skill:rationale|skill:authority|skill:source|\
-    skill:source-skill|skill:trust|skill:public-source|\
+    skill:source-skill|skill:trust|skill:public-source|skill:version|\
     provider:adapter|provider:command|provider:executable|provider:manifest|\
     binding:kind|binding:locator|binding:destination|binding:checksum|\
     service:name|service:purpose|service:rationale|service:provider|service:locator|\
@@ -2045,8 +2049,29 @@ rig_validate_tool_variants() {
   done
 }
 
+# A skills-cli source carries neither a '#ref' fragment nor an 'owner/repo@suffix':
+# the CLI records the source without either, so such a declaration never observes present.
+rig_skills_cli_source_has_suffix() {
+  case "$1" in
+    *'#'*) return 0 ;;
+    *:*|.*|/*|\~*) return 1 ;;
+    */*@*) return 0 ;;
+  esac
+  return 1
+}
+
+# A pinned version is one Git ref: a tag, branch or commit in safe characters.
+rig_valid_skill_version() {
+  local version
+
+  version=$1
+  [ -n "$version" ] && [ "${#version}" -le 200 ] || return 1
+  case "$version" in -*|*..*|*/|/*|*//*|*.lock) return 1 ;; esac
+  [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._/+-]*$ ]]
+}
+
 rig_validate_skill() {
-  local section_name section_index authority trust source source_skill field_index field_end runtime
+  local section_name section_index authority trust source source_skill field_index field_end runtime version
 
   section_name=$1
   section_index=$2
@@ -2072,6 +2097,15 @@ rig_validate_skill() {
   if rig_get_value "$section_name" source-skill; then
     source_skill=$RIG_VALUE
     rig_valid_id "$source_skill" || rig_fail "[$section_name] has invalid source-skill '$source_skill'" || return
+  fi
+  if [ "$authority" = skills-cli ] && rig_skills_cli_source_has_suffix "$source"; then
+    rig_fail "[$section_name] skills-cli source must not carry a ref or skill suffix; declare 'version' or 'source-skill'" || return
+  fi
+  if rig_get_value "$section_name" version; then
+    version=$RIG_VALUE
+    [ "$authority" = skills-cli ] ||
+      rig_fail "[$section_name] field 'version' is supported only for authority 'skills-cli'" || return
+    rig_valid_skill_version "$version" || rig_fail "[$section_name] has invalid version '$version'" || return
   fi
   if [ "$authority" = local ]; then
     case "$source" in /*|\~/*|\$HOME/*) ;; *)

@@ -131,10 +131,14 @@ rig_apply_skill() {
   authority=$RIG_VALUE
   case "$authority" in
     skills-cli)
+      # Only `rig upgrade` advances a skill: leave one already at its declaration alone.
+      rig_observe_skill "$skill" || return 2
+      [ "$RIG_OBSERVATION" != present ] || return 0
       rig_provider_executable skills-cli skills-cli skill || return 2
       executable=$RIG_VALUE
       rig_get_value "$section_name" source || return 2
       source=$RIG_VALUE
+      if rig_get_value "$section_name" version; then source=$source#$RIG_VALUE; fi
       rig_skill_source_name "$skill" || return 2
       source_skill=$RIG_VALUE
       RIG_INVOKE_ARGUMENTS=(add "$source" --global --skill "$source_skill")

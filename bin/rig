@@ -77,6 +77,10 @@ RIG_SKILLS_INVENTORY_AGENTS=()
 RIG_SKILLS_INVENTORY_LOADED=0
 RIG_SKILLS_INVENTORY_STATUS=
 RIG_SKILLS_INVENTORY_DETAIL=
+RIG_SKILLS_LOCK_NAMES=()
+RIG_SKILLS_LOCK_REFS=()
+RIG_SKILLS_LOCK_LOADED=0
+RIG_SKILLS_LOCK_STATUS=
 RIG_LISTENER_PORTS=()
 RIG_LISTENER_SCOPES=()
 RIG_LISTENER_COMMANDS=()
@@ -997,6 +1001,10 @@ rig_model_reset() {
   RIG_SKILLS_INVENTORY_LOADED=0
   RIG_SKILLS_INVENTORY_STATUS=
   RIG_SKILLS_INVENTORY_DETAIL=
+  RIG_SKILLS_LOCK_NAMES=()
+  RIG_SKILLS_LOCK_REFS=()
+  RIG_SKILLS_LOCK_LOADED=0
+  RIG_SKILLS_LOCK_STATUS=
   RIG_LISTENER_PORTS=()
   RIG_LISTENER_SCOPES=()
   RIG_LISTENER_COMMANDS=()
@@ -1209,7 +1217,7 @@ rig_field_kind() {
     firewall:name|firewall:purpose|firewall:rationale|firewall:provider|firewall:locator|\
     tool:name|tool:category|tool:purpose|tool:rationale|tool:provides|\
     skill:name|skill:purpose|skill:rationale|skill:authority|skill:source|\
-    skill:source-skill|skill:trust|skill:public-source|\
+    skill:source-skill|skill:trust|skill:public-source|skill:version|\
     profile:name|profile:purpose|profile:kind|\
     tool:install-provider|tool:install-kind|tool:install-locator|\
     tool:install-destination|tool:install-checksum|tool:updates|tool:variant:*:updates|\
@@ -1338,7 +1346,7 @@ rig_toml_field() {
     firewall:name|firewall:purpose|firewall:rationale|firewall:provider|firewall:locator|\
     tool:name|tool:category|tool:purpose|tool:rationale|tool:provides|\
     skill:name|skill:purpose|skill:rationale|skill:authority|skill:source|\
-    skill:source-skill|skill:trust|skill:public-source|\
+    skill:source-skill|skill:trust|skill:public-source|skill:version|\
     provider:adapter|provider:command|provider:executable|provider:manifest|\
     binding:kind|binding:locator|binding:destination|binding:checksum|\
     service:name|service:purpose|service:rationale|service:provider|service:locator|\
@@ -2979,8 +2987,29 @@ rig_validate_tool_variants() {
   done
 }
 
+# A skills-cli source carries neither a '#ref' fragment nor an 'owner/repo@suffix':
+# the CLI records the source without either, so such a declaration never observes present.
+rig_skills_cli_source_has_suffix() {
+  case "$1" in
+    *'#'*) return 0 ;;
+    *:*|.*|/*|\~*) return 1 ;;
+    */*@*) return 0 ;;
+  esac
+  return 1
+}
+
+# A pinned version is one Git ref: a tag, branch or commit in safe characters.
+rig_valid_skill_version() {
+  local version
+
+  version=$1
+  [ -n "$version" ] && [ "${#version}" -le 200 ] || return 1
+  case "$version" in -*|*..*|*/|/*|*//*|*.lock) return 1 ;; esac
+  [[ "$version" =~ ^[A-Za-z0-9][A-Za-z0-9._/+-]*$ ]]
+}
+
 rig_validate_skill() {
-  local section_name section_index authority trust source source_skill field_index field_end runtime
+  local section_name section_index authority trust source source_skill field_index field_end runtime version
 
   section_name=$1
   section_index=$2
@@ -3006,6 +3035,15 @@ rig_validate_skill() {
   if rig_get_value "$section_name" source-skill; then
     source_skill=$RIG_VALUE
     rig_valid_id "$source_skill" || rig_fail "[$section_name] has invalid source-skill '$source_skill'" || return
+  fi
+  if [ "$authority" = skills-cli ] && rig_skills_cli_source_has_suffix "$source"; then
+    rig_fail "[$section_name] skills-cli source must not carry a ref or skill suffix; declare 'version' or 'source-skill'" || return
+  fi
+  if rig_get_value "$section_name" version; then
+    version=$RIG_VALUE
+    [ "$authority" = skills-cli ] ||
+      rig_fail "[$section_name] field 'version' is supported only for authority 'skills-cli'" || return
+    rig_valid_skill_version "$version" || rig_fail "[$section_name] has invalid version '$version'" || return
   fi
   if [ "$authority" = local ]; then
     case "$source" in /*|\~/*|\$HOME/*) ;; *)
@@ -8542,6 +8580,106 @@ rig_skills_cli_load_inventory() {
   RIG_SKILLS_INVENTORY_DETAIL=-
 }
 
+# The Skills CLI keeps its global lock where its own getSkillLockPath puts it.
+rig_skills_cli_lock_path() {
+  if [ -n "${XDG_STATE_HOME:-}" ]; then
+    RIG_VALUE=$XDG_STATE_HOME/skills/.skill-lock.json
+    return 0
+  fi
+  [ -n "${HOME:-}" ] || return 1
+  RIG_VALUE=$HOME/.agents/.skill-lock.json
+}
+
+# Read the installed ref of each global skill from the Skills CLI lock, bounded
+# and without invoking anything. `skills list --json` reports no ref; the lock
+# records `ref` only when an install named one.
+rig_skills_cli_load_lock() {
+  local path size text index character quoted escaped depth token last_string key top object
+  local in_skills entry ref ref_re version_re lock_version
+  local -a names refs
+
+  [ "$RIG_SKILLS_LOCK_LOADED" -eq 0 ] || return 0
+  RIG_SKILLS_LOCK_LOADED=1
+  RIG_SKILLS_LOCK_STATUS='lock-missing'
+  rig_skills_cli_lock_path || return 0
+  path=$RIG_VALUE
+  [ -e "$path" ] || [ -L "$path" ] || return 0
+  RIG_SKILLS_LOCK_STATUS='lock-unreadable'
+  [ -f "$path" ] && [ -r "$path" ] || return 0
+  size=$(wc -c <"$path" 2>/dev/null) || return 0
+  size=${size//[[:space:]]/}
+  case "$size" in ''|*[!0-9]*) return 0 ;; esac
+  [ "$size" -le 1048576 ] || { RIG_SKILLS_LOCK_STATUS='lock-oversize'; return 0; }
+  text=$(cat -- "$path" 2>/dev/null) || return 0
+  RIG_SKILLS_LOCK_STATUS='lock-malformed'
+  case "$text" in \{*\}) ;; *) return 0 ;; esac
+  ref_re='"ref"[[:space:]]*:[[:space:]]*"([^"\\]*)"'
+  version_re='"version"[[:space:]]*:[[:space:]]*([0-9]+)'
+  names=()
+  refs=()
+  index=0
+  quoted=0
+  escaped=0
+  depth=0
+  token=
+  last_string=
+  key=
+  top=
+  object=
+  in_skills=0
+  while [ "$index" -lt "${#text}" ]; do
+    character=${text:$index:1}
+    if [ "$quoted" -eq 1 ]; then
+      if [ "$escaped" -eq 1 ]; then
+        escaped=0
+        token=$token$character
+      else
+        case "$character" in
+          \\) escaped=1; token=$token$character ;;
+          '"') quoted=0; last_string=$token ;;
+          *) token=$token$character ;;
+        esac
+      fi
+    else
+      case "$character" in
+        '"') quoted=1; token= ;;
+        :) key=$last_string ;;
+        '{')
+          depth=$((depth + 1))
+          if [ "$depth" -eq 2 ] && [ "$in_skills" -eq 0 ] && [ "$key" = skills ]; then
+            in_skills=1
+          elif [ "$depth" -eq 3 ] && [ "$in_skills" -eq 1 ]; then
+            entry=$key
+            object=
+          fi
+          ;;
+        '}')
+          if [ "$depth" -eq 3 ] && [ "$in_skills" -eq 1 ]; then
+            ref=
+            [[ "$object" =~ $ref_re ]] && ref=${BASH_REMATCH[1]}
+            names[${#names[@]}]=$entry
+            refs[${#refs[@]}]=$ref
+          elif [ "$depth" -eq 2 ] && [ "$in_skills" -eq 1 ]; then
+            in_skills=2
+          fi
+          depth=$((depth - 1))
+          [ "$depth" -ge 0 ] || return 0
+          ;;
+      esac
+    fi
+    [ "$depth" -ne 1 ] || top=$top$character
+    if [ "$depth" -ge 3 ] && [ "$in_skills" -eq 1 ]; then object=$object$character; fi
+    index=$((index + 1))
+  done
+  [ "$depth" -eq 0 ] && [ "$quoted" -eq 0 ] && [ "$in_skills" -eq 2 ] || return 0
+  [[ "$top" =~ $version_re ]] || return 0
+  lock_version=${BASH_REMATCH[1]}
+  [ "$lock_version" -ge 3 ] || { RIG_SKILLS_LOCK_STATUS='lock-unsupported'; return 0; }
+  RIG_SKILLS_LOCK_NAMES=("${names[@]+"${names[@]}"}")
+  RIG_SKILLS_LOCK_REFS=("${refs[@]+"${refs[@]}"}")
+  RIG_SKILLS_LOCK_STATUS=ok
+}
+
 rig_skill_runtime_display() {
   case "$1" in
     agents) RIG_VALUE=Agents ;;
@@ -8556,6 +8694,7 @@ rig_skill_runtime_display() {
 
 rig_observe_skill() {
   local skill section_name authority source source_skill index found observed_source agents runtime display target root canonical
+  local version locked installed_ref
 
   skill=$1
   section_name=skill.$skill
@@ -8594,6 +8733,44 @@ rig_observe_skill() {
       if [ "$found" -eq 0 ]; then RIG_OBSERVATION=missing; RIG_OBSERVATION_DETAIL=not-installed; return 0; fi
       if [ -z "$observed_source" ]; then RIG_OBSERVATION=drifted; RIG_OBSERVATION_DETAIL=provenance-missing; return 0; fi
       if [ "$observed_source" != "$source" ]; then RIG_OBSERVATION=drifted; RIG_OBSERVATION_DETAIL='source-mismatch'; return 0; fi
+      version=
+      if rig_get_value "$section_name" version; then version=$RIG_VALUE; fi
+      rig_skills_cli_load_lock
+      locked=0
+      installed_ref=
+      if [ "$RIG_SKILLS_LOCK_STATUS" = ok ]; then
+        index=0
+        while [ "$index" -lt "${#RIG_SKILLS_LOCK_NAMES[@]}" ]; do
+          if [ "${RIG_SKILLS_LOCK_NAMES[$index]}" = "$source_skill" ]; then
+            locked=1
+            installed_ref=${RIG_SKILLS_LOCK_REFS[$index]}
+            break
+          fi
+          index=$((index + 1))
+        done
+      fi
+      if [ -n "$version" ]; then
+        if [ "$RIG_SKILLS_LOCK_STATUS" != ok ]; then
+          RIG_OBSERVATION=unavailable
+          RIG_OBSERVATION_DETAIL=pin-unverifiable:$RIG_SKILLS_LOCK_STATUS
+          return 0
+        fi
+        if [ "$locked" -eq 0 ]; then
+          RIG_OBSERVATION=unavailable
+          RIG_OBSERVATION_DETAIL=pin-unverifiable:lock-entry-missing
+          return 0
+        fi
+        if [ "$installed_ref" != "$version" ]; then
+          RIG_OBSERVATION=drifted
+          RIG_OBSERVATION_DETAIL=version-mismatch:installed=${installed_ref:--}
+          return 0
+        fi
+      elif [ -n "$installed_ref" ]; then
+        # `skills update` keeps fetching a recorded ref, so a removed pin persists until reinstalled.
+        RIG_OBSERVATION=drifted
+        RIG_OBSERVATION_DETAIL=version-mismatch:installed=$installed_ref
+        return 0
+      fi
       rig_collect_field_values "$section_name" runtime
       for runtime in "${RIG_QUERY_ITEMS[@]}"; do
         rig_skill_runtime_display "$runtime" || return 2
@@ -8601,7 +8778,11 @@ rig_observe_skill() {
         case "$agents" in *"\"$display\""*) ;; *) RIG_OBSERVATION=missing; RIG_OBSERVATION_DETAIL=runtime-missing:$runtime; return 0 ;; esac
       done
       RIG_OBSERVATION=present
-      RIG_OBSERVATION_DETAIL=verified-source-and-runtimes
+      if [ -n "$version" ]; then
+        RIG_OBSERVATION_DETAIL=verified-pin:$version
+      else
+        RIG_OBSERVATION_DETAIL=verified-source-and-runtimes
+      fi
       return 0
       ;;
     local)
@@ -9769,9 +9950,10 @@ rig_command_doctor() {
       if [ "$state" != present ]; then
         rig_get_value "skill.$skill" authority || return 2
         authority=$RIG_VALUE
-        case "$state" in
-          missing) action=run-rig-apply ;;
-          drifted) action=review-source-and-run-rig-apply ;;
+        case "$state:$detail" in
+          missing:*) action=run-rig-apply ;;
+          drifted:version-mismatch:*) action=reinstall-declared-version-with-rig-apply ;;
+          drifted:*) action=review-source-and-run-rig-apply ;;
           *) action=inspect-native-authority ;;
         esac
         skill_findings="${skill_findings} skill.${skill}: ${state} (${detail}); owner=${authority}; action=${action}"$'\n'
@@ -10091,10 +10273,14 @@ rig_apply_skill() {
   authority=$RIG_VALUE
   case "$authority" in
     skills-cli)
+      # Only `rig upgrade` advances a skill: leave one already at its declaration alone.
+      rig_observe_skill "$skill" || return 2
+      [ "$RIG_OBSERVATION" != present ] || return 0
       rig_provider_executable skills-cli skills-cli skill || return 2
       executable=$RIG_VALUE
       rig_get_value "$section_name" source || return 2
       source=$RIG_VALUE
+      if rig_get_value "$section_name" version; then source=$source#$RIG_VALUE; fi
       rig_skill_source_name "$skill" || return 2
       source_skill=$RIG_VALUE
       RIG_INVOKE_ARGUMENTS=(add "$source" --global --skill "$source_skill")
@@ -16261,7 +16447,7 @@ rig_explain_resource() {
 
 rig_explain_skill() {
   local target id section_name name purpose rationale authority source source_skill trust
-  local platforms runtimes requires profiles public_source
+  local platforms runtimes requires profiles public_source version
 
   target=$1
   id=${target#skill:}
@@ -16276,12 +16462,14 @@ rig_explain_skill() {
   if rig_get_value "$section_name" source-skill; then source_skill=$RIG_VALUE; else source_skill=$id; fi
   rig_get_value "$section_name" trust || return 2; trust=$RIG_VALUE
   if rig_get_value "$section_name" public-source; then public_source=$RIG_VALUE; else public_source=-; fi
+  if rig_get_value "$section_name" version; then version=$RIG_VALUE; else version=-; fi
   rig_collect_field_values "$section_name" platform; rig_join_query_items; platforms=$RIG_VALUE
   rig_collect_field_values "$section_name" runtime; rig_join_query_items; runtimes=$RIG_VALUE
   rig_collect_field_values "$section_name" requires; rig_join_query_items; requires=$RIG_VALUE
   rig_collect_resource_memberships "$section_name"; rig_join_query_items; profiles=$RIG_VALUE
   printf 'Skill: %s\nName: %s\nPurpose: %s\nRationale: %s\n' "$id" "$name" "$purpose" "$rationale"
-  printf 'Authority: %s\nSource: %s\nSource skill: %s\nTrust: %s\n' "$authority" "$source" "$source_skill" "$trust"
+  printf 'Authority: %s\nSource: %s\nSource skill: %s\nVersion: %s\nTrust: %s\n' \
+    "$authority" "$source" "$source_skill" "$version" "$trust"
   printf 'Platforms: %s\nRuntimes: %s\nRequires: %s\nProfiles: %s\nPublic source: %s\n' \
     "$platforms" "$runtimes" "$requires" "$profiles" "$public_source"
 }
@@ -17619,6 +17807,14 @@ rig_run_lifecycle_tasks() {
           continue
         fi
       fi
+      # A pinned skill stays at its declared version; `skills update` is not asked.
+      if [ "$action" = upgrade ] && [[ "$binding" == skill.* ]] && rig_get_value "$binding" version; then
+        RIG_LIFECYCLE_EXECUTABLES[$index]=-
+        RIG_LIFECYCLE_DETAILS[$index]=pinned:$RIG_VALUE
+        rig_progress_result skipped "$provider:$label"
+        index=$((index + 1))
+        continue
+      fi
       RIG_LIFECYCLE_PREFLIGHT_DETAIL=
       RIG_LIFECYCLE_PREFLIGHT_SOFT=1
       rig_preflight_lifecycle_task "$action" "$provider" "$binding"
@@ -17673,6 +17869,10 @@ rig_run_lifecycle_tasks() {
       skipped=$((skipped + 1))
     elif [ "${RIG_LIFECYCLE_DETAILS[$index]-}" = self-updating ]; then
       row=$(printf '%s\t%s\tskipped\tself-updating' "$label" "$provider")
+      printf '%s\n' "$row"
+      skipped=$((skipped + 1))
+    elif [[ "${RIG_LIFECYCLE_DETAILS[$index]-}" == pinned:* ]]; then
+      row=$(printf '%s\t%s\tskipped\t%s' "$label" "$provider" "${RIG_LIFECYCLE_DETAILS[$index]}")
       printf '%s\n' "$row"
       skipped=$((skipped + 1))
     elif [ -n "${RIG_LIFECYCLE_DETAILS[$index]-}" ]; then

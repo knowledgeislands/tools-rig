@@ -307,3 +307,213 @@ assert data["profile"]["skills"] == []
   [[ "$output" == *'unavailable=1'* ]] || false
   [ ! -s "$SKILLS_LOG" ]
 }
+
+pin_caveman() {
+  sed 's#^source = "JuliusBrussee/caveman"$#&\nversion = "v3.2.0"#' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/pinned.toml"
+  mv "$CONFIG_HOME/pinned.toml" "$CONFIG_HOME/rig.toml"
+}
+
+present_caveman() {
+  printf '%s\n' '[{"name":"caveman","scope":"global","source":"JuliusBrussee/caveman","agents":["Claude Code","Codex"]}]' >"$SKILLS_JSON"
+}
+
+# The Skills CLI's global lock: `ref` is written only when an install named one.
+write_skills_lock() {
+  local ref_line
+
+  ref_line=
+  [ -z "${1:-}" ] || ref_line="      \"ref\": \"$1\","
+  mkdir -p "$TEST_HOME/.agents"
+  printf '%s\n' '{' '  "version": 3,' '  "skills": {' '    "caveman": {' \
+    '      "source": "JuliusBrussee/caveman",' '      "sourceType": "github",' \
+    '      "sourceUrl": "https://github.com/JuliusBrussee/caveman.git",' \
+    ${ref_line:+"$ref_line"} \
+    '      "commit": "47c61be2d10a354f0c5cbe2b90959d24c06b16c6",' \
+    '      "skillPath": "skills/caveman/SKILL.md"' '    }' '  },' \
+    '  "dismissed": {"caveman": {"ref": "decoy"}}' '}' >"$TEST_HOME/.agents/.skill-lock.json"
+}
+
+@test "skill version validates only as a safe ref on skills-cli without a source suffix" {
+  write_skill_config
+  pin_caveman
+  run "$RIG" show skill:caveman
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'Source: JuliusBrussee/caveman\nSource skill: caveman\nVersion: v3.2.0'* ]] || false
+
+  write_skill_config
+  run "$RIG" show skill:caveman
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'Version: -'* ]] || false
+
+  for bad in '-v1' 'v1..2' 'v1 2' 'v1/' 'v1.lock' 'v1#2' 'v1@2'; do
+    write_skill_config
+    sed "s|^source = \"JuliusBrussee/caveman\"\$|&\nversion = \"$bad\"|" "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/bad.toml"
+    mv "$CONFIG_HOME/bad.toml" "$CONFIG_HOME/rig.toml"
+    run "$RIG" show
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"has invalid version '$bad'"* ]] || false
+  done
+
+  write_skill_config
+  source_root=$TEST_HOME/source/caveman
+  mkdir -p "$source_root"
+  sed \
+    -e 's/authority = "skills-cli"/authority = "local"/' \
+    -e "s#source = \"JuliusBrussee/caveman\"#source = \"$source_root\"\\nversion = \"v1\"#" \
+    "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/local.toml"
+  mv "$CONFIG_HOME/local.toml" "$CONFIG_HOME/rig.toml"
+  run "$RIG" show
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"field 'version' is supported only for authority 'skills-cli'"* ]] || false
+
+  for suffixed in 'JuliusBrussee/caveman@v3.2.0' 'JuliusBrussee/caveman#v3.2.0' 'https://github.com/JuliusBrussee/caveman.git#v3'; do
+    write_skill_config
+    sed "s|^source = \"JuliusBrussee/caveman\"\$|source = \"$suffixed\"|" "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/suffix.toml"
+    mv "$CONFIG_HOME/suffix.toml" "$CONFIG_HOME/rig.toml"
+    run "$RIG" show
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"must not carry a ref or skill suffix; declare 'version' or 'source-skill'"* ]] || false
+  done
+
+  write_skill_config
+  sed 's#^source = "JuliusBrussee/caveman"$#source = "git@github.com:JuliusBrussee/caveman.git"#' \
+    "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/ssh.toml"
+  mv "$CONFIG_HOME/ssh.toml" "$CONFIG_HOME/rig.toml"
+  run "$RIG" show
+  [ "$status" -eq 0 ]
+}
+
+@test "apply installs a pinned skill through the CLI ref form and leaves it alone at its pin" {
+  write_skill_config
+  pin_caveman
+  run "$RIG" apply --scope skills
+  [ "$status" -eq 0 ]
+  grep -F 'add JuliusBrussee/caveman#v3.2.0 --global --skill caveman --agent claude-code --agent codex --yes --json' "$SKILLS_LOG"
+
+  present_caveman
+  write_skills_lock v3.2.0
+  run "$RIG" status
+  [ "$status" -eq 0 ]
+  output_has_table_row $'caveman\tskills-cli\tpresent\tverified-pin:v3.2.0'
+
+  : >"$SKILLS_LOG"
+  run "$RIG" apply --scope skills
+  [ "$status" -eq 0 ]
+  ! grep -F 'add ' "$SKILLS_LOG" || false
+}
+
+@test "an unpinned present skill is not reinstalled by apply" {
+  write_skill_config
+  present_caveman
+  run "$RIG" apply --scope skills
+  [ "$status" -eq 0 ]
+  ! grep -F 'add ' "$SKILLS_LOG" || false
+}
+
+@test "a pinned skill at another ref is drifted with a reinstall finding" {
+  write_skill_config
+  pin_caveman
+  present_caveman
+  write_skills_lock v3.1.0
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tdrifted\tversion-mismatch:installed=v3.1.0'
+
+  run "$RIG" doctor
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'skill.caveman: drifted (version-mismatch:installed=v3.1.0); owner=skills-cli; action=reinstall-declared-version-with-rig-apply'* ]] || false
+
+  write_skills_lock
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tdrifted\tversion-mismatch:installed=-'
+
+  : >"$SKILLS_LOG"
+  run "$RIG" apply --scope skills
+  [ "$status" -eq 0 ]
+  grep -F 'add JuliusBrussee/caveman#v3.2.0 --global --skill caveman' "$SKILLS_LOG"
+}
+
+@test "an unpinned skill still locked at a ref is drifted and one with no lock is unchanged" {
+  write_skill_config
+  present_caveman
+  write_skills_lock v3.2.0
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tdrifted\tversion-mismatch:installed=v3.2.0'
+
+  : >"$SKILLS_LOG"
+  run "$RIG" apply --scope skills
+  [ "$status" -eq 0 ]
+  grep -F 'add JuliusBrussee/caveman --global --skill caveman' "$SKILLS_LOG"
+
+  rm "$TEST_HOME/.agents/.skill-lock.json"
+  run "$RIG" status
+  [ "$status" -eq 0 ]
+  output_has_table_row $'caveman\tskills-cli\tpresent\tverified-source-and-runtimes'
+}
+
+@test "a pinned skill whose lock cannot be read is unavailable rather than guessed" {
+  write_skill_config
+  pin_caveman
+  present_caveman
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tunavailable\tpin-unverifiable:lock-missing'
+
+  mkdir -p "$TEST_HOME/.agents"
+  printf '%s\n' '{"version": 3, "skills": {' >"$TEST_HOME/.agents/.skill-lock.json"
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tunavailable\tpin-unverifiable:lock-malformed'
+
+  printf '%s\n' '{"version": 2, "skills": {}}' >"$TEST_HOME/.agents/.skill-lock.json"
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tunavailable\tpin-unverifiable:lock-unsupported'
+
+  printf '%s\n' '{"version": 3, "skills": {"other": {"ref": "v3.2.0"}}}' >"$TEST_HOME/.agents/.skill-lock.json"
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tunavailable\tpin-unverifiable:lock-entry-missing'
+
+  rm "$TEST_HOME/.agents/.skill-lock.json"
+  export XDG_STATE_HOME=$TEST_HOME/xdg-state
+  write_skills_lock v3.2.0
+  run "$RIG" status
+  [ "$status" -eq 1 ]
+  output_has_table_row $'caveman\tskills-cli\tunavailable\tpin-unverifiable:lock-missing'
+  mkdir -p "$XDG_STATE_HOME/skills"
+  mv "$TEST_HOME/.agents/.skill-lock.json" "$XDG_STATE_HOME/skills/.skill-lock.json"
+  run "$RIG" status
+  [ "$status" -eq 0 ]
+  output_has_table_row $'caveman\tskills-cli\tpresent\tverified-pin:v3.2.0'
+}
+
+@test "upgrade leaves a pinned skill at its pin and still updates an unpinned one" {
+  write_skill_config
+  pin_caveman
+  printf '%s\n' \
+    '[skill.archify]' \
+    'name = "Archify"' \
+    'purpose = "Draw diagrams"' \
+    'rationale = "Keeps diagrams consistent"' \
+    'authority = "skills-cli"' \
+    'source = "tt-a1i/archify"' \
+    'trust = "reviewed"' \
+    'platforms = ["macos"]' \
+    'runtimes = ["claude-code"]' \
+    'profiles = ["default"]' >>"$CONFIG_HOME/rig.toml"
+
+  run "$RIG" upgrade --dry-run
+  [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tskipped\tpinned:v3.2.0' || false
+  rig_test_report_contains "$output" $'skill:archify\tskills-cli\tplanned\tupgrade' || false
+
+  : >"$SKILLS_LOG"
+  run "$RIG" upgrade
+  [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tskipped\tpinned:v3.2.0' || false
+  grep -F 'update archify --global --yes' "$SKILLS_LOG"
+  ! grep -F 'update caveman' "$SKILLS_LOG" || false
+}

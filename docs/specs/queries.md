@@ -76,7 +76,7 @@ _Evidence:_ `rig_print_profile_ports`, `rig_explain_resource`, and the private-p
 
 ### RIG-QUERY-008 — User-level skill disclosure
 
-`rig show` MUST render selected skills deterministically and `rig show skill:ID` MUST report their meaning, authority, source, runtime projections, trust and profile membership. Both forms MUST remain inert and MUST NOT invoke a skill authority. Verbose doctor MAY include declared counts alongside its separate read-only observations.
+`rig show` MUST render selected skills deterministically and `rig show skill:ID` MUST report their meaning, authority, source, pinned version (`-` when unpinned), runtime projections, trust and profile membership. Both forms MUST remain inert and MUST NOT invoke a skill authority. Verbose doctor MAY include declared counts alongside its separate read-only observations.
 
 _Conformance:_ conforming
 

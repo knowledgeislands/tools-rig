@@ -2302,7 +2302,7 @@ rig_explain_resource() {
 
 rig_explain_skill() {
   local target id section_name name purpose rationale authority source source_skill trust
-  local platforms runtimes requires profiles public_source
+  local platforms runtimes requires profiles public_source version
 
   target=$1
   id=${target#skill:}
@@ -2317,12 +2317,14 @@ rig_explain_skill() {
   if rig_get_value "$section_name" source-skill; then source_skill=$RIG_VALUE; else source_skill=$id; fi
   rig_get_value "$section_name" trust || return 2; trust=$RIG_VALUE
   if rig_get_value "$section_name" public-source; then public_source=$RIG_VALUE; else public_source=-; fi
+  if rig_get_value "$section_name" version; then version=$RIG_VALUE; else version=-; fi
   rig_collect_field_values "$section_name" platform; rig_join_query_items; platforms=$RIG_VALUE
   rig_collect_field_values "$section_name" runtime; rig_join_query_items; runtimes=$RIG_VALUE
   rig_collect_field_values "$section_name" requires; rig_join_query_items; requires=$RIG_VALUE
   rig_collect_resource_memberships "$section_name"; rig_join_query_items; profiles=$RIG_VALUE
   printf 'Skill: %s\nName: %s\nPurpose: %s\nRationale: %s\n' "$id" "$name" "$purpose" "$rationale"
-  printf 'Authority: %s\nSource: %s\nSource skill: %s\nTrust: %s\n' "$authority" "$source" "$source_skill" "$trust"
+  printf 'Authority: %s\nSource: %s\nSource skill: %s\nVersion: %s\nTrust: %s\n' \
+    "$authority" "$source" "$source_skill" "$version" "$trust"
   printf 'Platforms: %s\nRuntimes: %s\nRequires: %s\nProfiles: %s\nPublic source: %s\n' \
     "$platforms" "$runtimes" "$requires" "$profiles" "$public_source"
 }

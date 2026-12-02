@@ -290,13 +290,13 @@ _Evidence:_ `rig_load_listeners` and `rig_observe_ports` normalise one cached ob
 
 ### RIG-STATE-027 — User-level skill expected-versus-observed state
 
-For each selected skill, Rig MUST compare declaration with its fixed native authority and report `present`, `missing`, `drifted`, `unavailable`, or `unknown` without evaluating instruction content. Skills CLI absence, non-zero execution, unsupported version, or malformed bounded JSON MUST report unavailable; KI MUST report inventory unavailable without invocation; local authority MUST distinguish a matching projection, missing leaf, and collision; runtime/plugin ownership MUST remain observation-only. `status --unmanaged` MAY report Skills CLI global identities absent from any matching `source-skill` declaration.
+For each selected skill, Rig MUST compare declaration with its fixed native authority and report `present`, `missing`, `drifted`, `unavailable`, or `unknown` without evaluating instruction content. Skills CLI absence, non-zero execution, unsupported version, or malformed bounded JSON MUST report unavailable; KI MUST report inventory unavailable without invocation; local authority MUST distinguish a matching projection, missing leaf, and collision; runtime/plugin ownership MUST remain observation-only. Because `skills list --json` reports no ref, Rig MUST read the installed ref of a `skills-cli` skill from the Skills CLI global lock, at `$XDG_STATE_HOME/skills/.skill-lock.json` when `XDG_STATE_HOME` is set and `~/.agents/.skill-lock.json` otherwise, without invoking anything, refusing a lock over 1 MiB, malformed, or below lock version 3. A skill declaring `version` MUST report `present` with `verified-pin:VERSION` only when its lock entry's `ref` equals the declaration, `drifted` with `version-mismatch:installed=REF` (`-` for none) when it differs, and `unavailable` with `pin-unverifiable:REASON` (`lock-missing`, `lock-unreadable`, `lock-oversize`, `lock-malformed`, `lock-unsupported` or `lock-entry-missing`) when it cannot tell. An unpinned skill whose lock entry still records a ref MUST report the same `version-mismatch` drift, because the Skills CLI keeps updating at a recorded ref; an unreadable lock MUST NOT change an unpinned skill's observation. Doctor MUST give `version-mismatch` drift the action `reinstall-declared-version-with-rig-apply`. `status --unmanaged` MAY report Skills CLI global identities absent from any matching `source-skill` declaration.
 
 _Conformance:_ conforming
 
-_Verify:_ Isolated Bats fakes cover remote, KI, local, runtime/plugin, missing, drifted, unavailable, malformed, collision, and unmanaged cases without reading real user roots.
+_Verify:_ Isolated Bats fakes cover remote, KI, local, runtime/plugin, missing, drifted, unavailable, malformed, collision, unmanaged, pinned-present, version-mismatch, stray-ref and unverifiable-pin cases with a fixture lock, without reading real user roots.
 
-_Evidence:_ `rig_observe_skill`, `rig_skills_cli_load_inventory`, `rig_print_unmanaged_skills`, and `tests/rig-skills.bats` implement and verify the contract.
+_Evidence:_ `rig_observe_skill`, `rig_skills_cli_load_inventory`, `rig_skills_cli_load_lock`, `rig_print_unmanaged_skills`, and `tests/rig-skills.bats` implement and verify the contract.
 
 ### RIG-STATE-028 — Machine-readable observation projection
 

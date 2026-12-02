@@ -238,11 +238,11 @@ _Evidence:_ `rig_toml_field`, `rig_validate_port`, `rig_select_port`, and `rig_v
 
 ### RIG-CONF-024 — User-level skill declarations
 
-Schema 1 MUST accept one `[skill.ID]` table per user-level skill with required `name`, `purpose`, `rationale`, `authority`, `source`, `trust`, and `platforms`; optional `source-skill`, `runtimes`, `requires`, `profiles`, and `public-source`; and the same item-owned profile semantics as other selectable declarations. `skills-cli`, `ki`, and `local` MUST require `trust = "reviewed"`; `runtime` and `plugin` MUST require `trust = "authority-owned"`; a merged configuration MUST NOT mix item-owned skill membership with central `profile.skills` selection.
+Schema 1 MUST accept one `[skill.ID]` table per user-level skill with required `name`, `purpose`, `rationale`, `authority`, `source`, `trust`, and `platforms`; optional `source-skill`, `runtimes`, `requires`, `profiles`, `public-source` and `version`; and the same item-owned profile semantics as other selectable declarations. `version` MUST be accepted only with `authority = "skills-cli"` and MUST be one Git ref in safe characters (a letter or digit first, then letters, digits, `.`, `_`, `/`, `+` or `-`, with no `..`, no trailing `/` and no `.lock` suffix, at most 200 characters). A `skills-cli` `source` MUST NOT carry a `#ref` fragment or an `owner/repo@suffix`, since the Skills CLI records the source without either; the pin belongs in `version` and the native name in `source-skill`. `skills-cli`, `ki`, and `local` MUST require `trust = "reviewed"`; `runtime` and `plugin` MUST require `trust = "authority-owned"`; a merged configuration MUST NOT mix item-owned skill membership with central `profile.skills` selection.
 
 _Conformance:_ conforming
 
-_Verify:_ Bats tests accept each authority/trust pair and reject unknown fields, invalid pairs, invalid sources, invalid runtime identifiers, unresolved required tools, and mixed selection models.
+_Verify:_ Bats tests accept each authority/trust pair and reject unknown fields, invalid pairs, invalid sources, suffixed `skills-cli` sources, `version` on another authority or with an unsafe ref, invalid runtime identifiers, unresolved required tools, and mixed selection models.
 
 _Evidence:_ `tests/rig-skills.bats` exercises skill schema, trust, source, and profile-selection validation.
 

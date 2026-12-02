@@ -34,6 +34,33 @@ public-source = "https://github.com/JuliusBrussee/caveman"
 
 The Skills CLI may itself be a normal tool in the catalogue when bootstrap needs to make it present first. Use `requires = ["skills-cli"]` on the skill when that ordering should be explicit.
 
+Keep `source` to the repository alone. The Skills CLI records a source without any `#ref` fragment or `@` suffix, so Rig refuses a `skills-cli` source that carries one: put a version in `version` and a skill name in `source-skill`.
+
+## Pin a skill to a version
+
+Add `version` to a `skills-cli` skill to hold it at one Git tag, branch or commit:
+
+```toml
+[skill.archify]
+name = "Archify"
+purpose = "Draw architecture and workflow diagrams"
+rationale = "Keeps diagrams consistent across agent runtimes"
+authority = "skills-cli"
+source = "tt-a1i/archify"
+version = "v3.2.0"
+trust = "reviewed"
+platforms = ["macos"]
+runtimes = ["claude-code", "codex"]
+```
+
+`rig apply` installs the skill with `skills add tt-a1i/archify#v3.2.0`, the form the Skills CLI itself uses for a ref. `skills list` does not report the ref, so Rig reads it from the Skills CLI's global lock, `$XDG_STATE_HOME/skills/.skill-lock.json` when `XDG_STATE_HOME` is set and `~/.agents/.skill-lock.json` otherwise, without running anything:
+
+- At its pin, the skill is `present` with `verified-pin:v3.2.0`, and apply leaves it alone.
+- At another ref, or none, it is `drifted` with `version-mismatch:installed=REF`; `rig doctor` gives the action `reinstall-declared-version-with-rig-apply`, and the next apply reinstalls the pin.
+- When the lock is absent, unreadable, malformed, of an older format or has no entry for the skill, it is `unavailable` with `pin-unverifiable:REASON` rather than guessed; apply reinstalls the pin, which is harmless.
+
+`rig upgrade` reports a pinned skill as `skipped` with `pinned:v3.2.0` and does not ask the Skills CLI to update it. To move the pin, change `version` and run `rig apply`. To unpin, remove `version` and run `rig apply`: until the skill is reinstalled without a ref, Rig reports it as drifted, because the Skills CLI would otherwise keep updating it at the old ref. `rig show skill:ID` reports the pin on its `Version:` line, `-` when there is none.
+
 ## Declare a bounded local projection
 
 Use `local` only for source you control and have reviewed:
@@ -72,7 +99,7 @@ rig apply --scope skills --dry-run
 rig apply --scope skills
 ```
 
-Full application orders tools → skills → resources. `rig upgrade --dry-run` previews explicit Skills CLI updates, and `rig upgrade` advances selected `skills-cli` skills. When the Skills CLI itself is not installed, each `skills-cli` skill is reported as `unavailable` and the rest of the update still runs. Maintenance, cleanup, and profile selection never remove a skill.
+Full application orders tools → skills → resources. Apply installs a `skills-cli` skill only when it is not already present as declared, so a present skill is never reinstalled or quietly advanced. `rig upgrade --dry-run` previews explicit Skills CLI updates, and `rig upgrade` advances selected `skills-cli` skills other than pinned ones. When the Skills CLI itself is not installed, each `skills-cli` skill is reported as `unavailable` and the rest of the update still runs. Maintenance, cleanup, and profile selection never remove a skill.
 
 ## Publish only deliberate metadata
 
