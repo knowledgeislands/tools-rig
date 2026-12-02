@@ -350,7 +350,7 @@ Rig MUST materialise full apply plans in tools → skills → resources order an
 
 _Conformance:_ conforming
 
-_Verify:_ Isolated Bats fakes prove literal CLI arguments, pinned `SOURCE#VERSION` installs, no reinstall of a present skill, the upgrade skip for a pin, no KI invocation, canonical local containment and collision preservation, tools → skills → resources ordering, explicit update, and absence of removal in apply and upgrade.
+_Verify:_ Isolated Bats fakes prove literal CLI arguments, pinned `SOURCE#VERSION` installs from either a `version` field or a parsed source suffix, no reinstall of a present skill, the upgrade skip for a pin, no KI invocation, canonical local containment and collision preservation, tools → skills → resources ordering, explicit update, and absence of removal in apply and upgrade.
 
 _Evidence:_ `rig_preflight_skills`, `rig_apply_skill`, `rig_run_skill_apply`, `rig_collect_lifecycle_tasks`, and `tests/rig-skills.bats` implement and verify the lifecycle.
 

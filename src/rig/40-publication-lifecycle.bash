@@ -665,9 +665,10 @@ rig_run_lifecycle_tasks() {
         fi
       fi
       # A pinned skill stays at its declared version; `skills update` is not asked.
-      if [ "$action" = upgrade ] && [[ "$binding" == skill.* ]] && rig_get_value "$binding" version; then
+      if [ "$action" = upgrade ] && [[ "$binding" == skill.* ]] && rig_skill_pin "$binding" &&
+        [ -n "$RIG_SKILL_VERSION" ]; then
         RIG_LIFECYCLE_EXECUTABLES[$index]=-
-        RIG_LIFECYCLE_DETAILS[$index]=pinned:$RIG_VALUE
+        RIG_LIFECYCLE_DETAILS[$index]=pinned:$RIG_SKILL_VERSION
         rig_progress_result skipped "$provider:$label"
         index=$((index + 1))
         continue

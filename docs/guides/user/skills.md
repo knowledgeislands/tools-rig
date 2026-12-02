@@ -34,7 +34,7 @@ public-source = "https://github.com/JuliusBrussee/caveman"
 
 The Skills CLI may itself be a normal tool in the catalogue when bootstrap needs to make it present first. Use `requires = ["skills-cli"]` on the skill when that ordering should be explicit.
 
-Keep `source` to the repository alone. The Skills CLI records a source without any `#ref` fragment or `@` suffix, so Rig refuses a `skills-cli` source that carries one: put a version in `version` and a skill name in `source-skill`.
+A `skills-cli` source may carry its pin the usual way, as `owner/repo@v1.2.3` or `owner/repo#v1.2.3`; see below. Any other suffix is refused: the Skills CLI reads `owner/repo@name` as a choice of skill, which belongs in `source-skill`.
 
 ## Pin a skill to a version
 
@@ -53,7 +53,15 @@ platforms = ["macos"]
 runtimes = ["claude-code", "codex"]
 ```
 
-`version` takes a release version, such as `v3.2.0`, `3.2` or `3.2.0-rc.1`, or a full 40-character commit SHA. Rig refuses a branch name such as `main`, or a shortened commit, because a branch moves on while the pin would still look current and `rig upgrade` would skip it; to follow a branch, leave `version` out.
+The same pin can be written on the source, the usual way to name a version:
+
+```toml
+source = "tt-a1i/archify@v3.2.0"
+```
+
+Rig splits the suffix off. It compares and installs `tt-a1i/archify`, the source the Skills CLI records, at `v3.2.0`, and `rig show skill:archify` reports `Source: tt-a1i/archify` and `Version: v3.2.0`. A `#v3.2.0` fragment works the same way and is the form to use on a full Git URL. If you also declare `version`, it must match the suffix.
+
+`version`, and a source suffix, take a release version, such as `v3.2.0`, `3.2` or `3.2.0-rc.1`, or a full 40-character commit SHA. Rig refuses a branch name such as `main`, or a shortened commit, because a branch moves on while the pin would still look current and `rig upgrade` would skip it; to follow a branch, leave `version` out.
 
 `rig apply` installs the skill with `skills add tt-a1i/archify#v3.2.0`, the form the Skills CLI itself uses for a ref. `skills list` does not report the ref, so Rig reads it from the Skills CLI's global lock, `$XDG_STATE_HOME/skills/.skill-lock.json` when `XDG_STATE_HOME` is set and `~/.agents/.skill-lock.json` otherwise, without running anything:
 

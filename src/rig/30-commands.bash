@@ -2313,11 +2313,12 @@ rig_explain_skill() {
   rig_get_value "$section_name" purpose || return 2; purpose=$RIG_VALUE
   rig_get_value "$section_name" rationale || return 2; rationale=$RIG_VALUE
   rig_get_value "$section_name" authority || return 2; authority=$RIG_VALUE
-  rig_get_value "$section_name" source || return 2; source=$RIG_VALUE
+  rig_skill_pin "$section_name" || return 2
+  source=$RIG_SKILL_SOURCE
+  version=${RIG_SKILL_VERSION:--}
   if rig_get_value "$section_name" source-skill; then source_skill=$RIG_VALUE; else source_skill=$id; fi
   rig_get_value "$section_name" trust || return 2; trust=$RIG_VALUE
   if rig_get_value "$section_name" public-source; then public_source=$RIG_VALUE; else public_source=-; fi
-  if rig_get_value "$section_name" version; then version=$RIG_VALUE; else version=-; fi
   rig_collect_field_values "$section_name" platform; rig_join_query_items; platforms=$RIG_VALUE
   rig_collect_field_values "$section_name" runtime; rig_join_query_items; runtimes=$RIG_VALUE
   rig_collect_field_values "$section_name" requires; rig_join_query_items; requires=$RIG_VALUE

@@ -1013,13 +1013,14 @@ A pinned skill is installed at
 that ref, observed against the ref the Skills CLI records in its global lock,
 and skipped by
 .BR "rig upgrade" .
-A
+The pin may instead be written on a
 .B skills-cli
-source must not carry a
-.B #ref
+source as an
+.B owner/repo@VERSION
 or
-.B @
-suffix.
+.B #VERSION
+suffix, which Rig splits off and which must agree with any
+.BR version .
 Authorities
 .BR skills-cli ,
 .BR ki ,

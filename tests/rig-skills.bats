@@ -378,13 +378,42 @@ write_skills_lock() {
   [ "$status" -eq 2 ]
   [[ "$output" == *"field 'version' is supported only for authority 'skills-cli'"* ]] || false
 
-  for suffixed in 'JuliusBrussee/caveman@v3.2.0' 'JuliusBrussee/caveman#v3.2.0' 'https://github.com/JuliusBrussee/caveman.git#v3'; do
+  # A version-shaped '@' or '#' suffix is the pin; anything else would be a branch or,
+  # for '@', the Skills CLI's skill filter, so Rig refuses it and names both fields.
+  for suffixed in 'JuliusBrussee/caveman@main' 'JuliusBrussee/caveman@caveman' 'JuliusBrussee/caveman#main' \
+    'JuliusBrussee/caveman#v3.2.0@caveman' 'JuliusBrussee/caveman#' 'https://github.com/JuliusBrussee/caveman.git#v3'; do
     write_skill_config
     sed "s|^source = \"JuliusBrussee/caveman\"\$|source = \"$suffixed\"|" "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/suffix.toml"
     mv "$CONFIG_HOME/suffix.toml" "$CONFIG_HOME/rig.toml"
     run "$RIG" show
     [ "$status" -eq 2 ]
-    [[ "$output" == *"must not carry a ref or skill suffix; declare 'version' or 'source-skill'"* ]] || false
+    [[ "$output" == *"is not a release version or full commit SHA; 'version' takes a release version such as 'v1.2.3' or a full 40-character commit SHA, and 'source-skill' picks a skill"* ]] || false
+  done
+
+  write_skill_config
+  sed 's|^source = "JuliusBrussee/caveman"$|source = "JuliusBrussee/caveman/skills@v3.2.0"|' \
+    "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/suffix.toml"
+  mv "$CONFIG_HOME/suffix.toml" "$CONFIG_HOME/rig.toml"
+  run "$RIG" show
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"an '@' suffix is accepted only on an 'owner/repo' source"* ]] || false
+
+  write_skill_config
+  sed 's|^source = "JuliusBrussee/caveman"$|source = "JuliusBrussee/caveman@v3.2.0"\nversion = "v3.1.0"|' \
+    "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/suffix.toml"
+  mv "$CONFIG_HOME/suffix.toml" "$CONFIG_HOME/rig.toml"
+  run "$RIG" show
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"source suffix '@v3.2.0' disagrees with version 'v3.1.0'; declare the version once or make them match"* ]] || false
+
+  for agreeing in 'JuliusBrussee/caveman@v3.2.0' 'JuliusBrussee/caveman#v3.2.0'; do
+    write_skill_config
+    sed "s|^source = \"JuliusBrussee/caveman\"\$|source = \"$agreeing\"\nversion = \"v3.2.0\"|" \
+      "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/suffix.toml"
+    mv "$CONFIG_HOME/suffix.toml" "$CONFIG_HOME/rig.toml"
+    run "$RIG" show skill:caveman
+    [ "$status" -eq 0 ]
+    [[ "$output" == *$'Source: JuliusBrussee/caveman\nSource skill: caveman\nVersion: v3.2.0'* ]] || false
   done
 
   write_skill_config
@@ -528,4 +557,52 @@ write_skills_lock() {
   rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tskipped\tpinned:v3.2.0' || false
   grep -F 'update archify --global --yes' "$SKILLS_LOG"
   ! grep -F 'update caveman' "$SKILLS_LOG" || false
+}
+
+@test "a version suffix on the source pins the skill through install observation upgrade and export" {
+  write_skill_config
+  sed 's|^source = "JuliusBrussee/caveman"$|source = "JuliusBrussee/caveman@v3.2.0"|' \
+    "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/suffix.toml"
+  mv "$CONFIG_HOME/suffix.toml" "$CONFIG_HOME/rig.toml"
+
+  run "$RIG" show skill:caveman
+  [ "$status" -eq 0 ]
+  [[ "$output" == *$'Source: JuliusBrussee/caveman\nSource skill: caveman\nVersion: v3.2.0'* ]] || false
+
+  run "$RIG" apply --scope skills
+  [ "$status" -eq 0 ]
+  grep -F 'add JuliusBrussee/caveman#v3.2.0 --global --skill caveman --agent claude-code --agent codex --yes --json' "$SKILLS_LOG"
+
+  present_caveman
+  write_skills_lock v3.2.0
+  run "$RIG" status
+  [ "$status" -eq 0 ]
+  output_has_table_row $'caveman\tskills-cli\tpresent\tverified-pin:v3.2.0'
+
+  write_skills_lock v3.1.0
+  run "$RIG" doctor
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'skill.caveman: drifted (version-mismatch:installed=v3.1.0); owner=skills-cli; action=reinstall-declared-version-with-rig-apply'* ]] || false
+
+  : >"$SKILLS_LOG"
+  run "$RIG" upgrade
+  [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tskipped\tpinned:v3.2.0' || false
+  ! grep -F 'update caveman' "$SKILLS_LOG" || false
+
+  sed 's|^source = "JuliusBrussee/caveman@v3.2.0"$|source = "JuliusBrussee/caveman#47c61be2d10a354f0c5cbe2b90959d24c06b16c6"|' \
+    "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/fragment.toml"
+  mv "$CONFIG_HOME/fragment.toml" "$CONFIG_HOME/rig.toml"
+  rm "$TEST_HOME/.agents/.skill-lock.json"
+  printf '%s\n' '[]' >"$SKILLS_JSON"
+  : >"$SKILLS_LOG"
+  run "$RIG" apply --scope skills
+  [ "$status" -eq 0 ]
+  grep -F 'add JuliusBrussee/caveman#47c61be2d10a354f0c5cbe2b90959d24c06b16c6 --global --skill caveman' "$SKILLS_LOG"
+
+  export_dir=$BATS_TEST_TMPDIR/suffix-export
+  run "$RIG" export --profile public --output "$export_dir"
+  [ "$status" -eq 0 ]
+  ! grep -E 'JuliusBrussee/caveman#|@v3|v3\.2|47c61be' "$export_dir/rig.json" || false
+  grep -F '"source": "https://github.com/JuliusBrussee/caveman"' "$export_dir/rig.json"
 }

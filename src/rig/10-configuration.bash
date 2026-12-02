@@ -2049,17 +2049,6 @@ rig_validate_tool_variants() {
   done
 }
 
-# A skills-cli source carries neither a '#ref' fragment nor an 'owner/repo@suffix':
-# the CLI records the source without either, so such a declaration never observes present.
-rig_skills_cli_source_has_suffix() {
-  case "$1" in
-    *'#'*) return 0 ;;
-    *:*|.*|/*|\~*) return 1 ;;
-    */*@*) return 0 ;;
-  esac
-  return 1
-}
-
 # A pin must not move, so a version is a release version or a full commit, never
 # a branch. The shapes are the Skills CLI's own isVersionPin and isCommitSha tests.
 rig_valid_skill_version() {
@@ -2071,8 +2060,70 @@ rig_valid_skill_version() {
   [[ "$version" =~ ^[0-9A-Fa-f]{40}$ ]]
 }
 
+# Resolve a skill's plain source and effective pinned version. A skills-cli source
+# may carry the pin as a '#ref' fragment or an 'owner/repo@version' suffix, the
+# Skills CLI's own forms; the CLI records the source without either, so Rig splits
+# it off. Sets RIG_SKILL_SOURCE and RIG_SKILL_VERSION (empty when unpinned), or
+# returns 1 with RIG_SKILL_PIN_ERROR.
+rig_skill_pin() {
+  local section_name authority source field suffix kind
+
+  section_name=$1
+  RIG_SKILL_SOURCE=
+  RIG_SKILL_VERSION=
+  RIG_SKILL_PIN_ERROR=
+  rig_get_value "$section_name" authority || return 2
+  authority=$RIG_VALUE
+  rig_get_value "$section_name" source || return 2
+  source=$RIG_VALUE
+  field=
+  if rig_get_value "$section_name" version; then field=$RIG_VALUE; fi
+  suffix=
+  kind=
+  if [ "$authority" = skills-cli ]; then
+    case "$source" in
+      *'#'*)
+        kind='#'
+        suffix=${source#*#}
+        source=${source%%#*}
+        ;;
+      *:*|.*|/*|\~*|\$*) ;;
+      */*@*)
+        kind=@
+        if [[ "$source" =~ ^([^/]+/[^/@]+)@(.+)$ ]]; then
+          source=${BASH_REMATCH[1]}
+          suffix=${BASH_REMATCH[2]}
+        else
+          RIG_SKILL_PIN_ERROR="an '@' suffix is accepted only on an 'owner/repo' source"
+          return 1
+        fi
+        ;;
+    esac
+    if [ -n "$kind" ] && ! rig_valid_skill_version "$suffix"; then
+      RIG_SKILL_PIN_ERROR="source suffix '$kind$suffix' is not a release version or full commit SHA; 'version' takes a release version such as 'v1.2.3' or a full 40-character commit SHA, and 'source-skill' picks a skill"
+      return 1
+    fi
+  fi
+  if [ -n "$field" ]; then
+    if [ "$authority" != skills-cli ]; then
+      RIG_SKILL_PIN_ERROR="field 'version' is supported only for authority 'skills-cli'"
+      return 1
+    fi
+    if ! rig_valid_skill_version "$field"; then
+      RIG_SKILL_PIN_ERROR="has invalid version '$field'; pin a release version such as 'v1.2.3' or a full 40-character commit SHA, never a branch"
+      return 1
+    fi
+    if [ -n "$kind" ] && [ "$suffix" != "$field" ]; then
+      RIG_SKILL_PIN_ERROR="source suffix '$kind$suffix' disagrees with version '$field'; declare the version once or make them match"
+      return 1
+    fi
+  fi
+  RIG_SKILL_SOURCE=$source
+  RIG_SKILL_VERSION=${suffix:-$field}
+}
+
 rig_validate_skill() {
-  local section_name section_index authority trust source source_skill field_index field_end runtime version
+  local section_name section_index authority trust source source_skill field_index field_end runtime
 
   section_name=$1
   section_index=$2
@@ -2099,16 +2150,12 @@ rig_validate_skill() {
     source_skill=$RIG_VALUE
     rig_valid_id "$source_skill" || rig_fail "[$section_name] has invalid source-skill '$source_skill'" || return
   fi
-  if [ "$authority" = skills-cli ] && rig_skills_cli_source_has_suffix "$source"; then
-    rig_fail "[$section_name] skills-cli source must not carry a ref or skill suffix; declare 'version' or 'source-skill'" || return
-  fi
-  if rig_get_value "$section_name" version; then
-    version=$RIG_VALUE
-    [ "$authority" = skills-cli ] ||
-      rig_fail "[$section_name] field 'version' is supported only for authority 'skills-cli'" || return
-    rig_valid_skill_version "$version" ||
-      rig_fail "[$section_name] has invalid version '$version'; pin a release version such as 'v1.2.3' or a full 40-character commit SHA, never a branch" || return
-  fi
+  rig_skill_pin "$section_name"
+  case $? in
+    0) ;;
+    1) rig_fail "[$section_name] $RIG_SKILL_PIN_ERROR" || return ;;
+    *) return 2 ;;
+  esac
   if [ "$authority" = local ]; then
     case "$source" in /*|\~/*|\$HOME/*) ;; *)
           rig_fail "[$section_name] local source must be absolute or start with '~/' or '\$HOME/'" || return ;;

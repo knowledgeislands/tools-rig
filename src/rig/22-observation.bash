@@ -748,8 +748,9 @@ rig_observe_skill() {
   section_name=skill.$skill
   rig_get_value "$section_name" authority || return 2
   authority=$RIG_VALUE
-  rig_get_value "$section_name" source || return 2
-  source=$RIG_VALUE
+  rig_skill_pin "$section_name" || return 2
+  source=$RIG_SKILL_SOURCE
+  version=$RIG_SKILL_VERSION
   rig_skill_source_name "$skill" || return 2
   source_skill=$RIG_VALUE
   RIG_OBSERVATION=unknown
@@ -781,8 +782,6 @@ rig_observe_skill() {
       if [ "$found" -eq 0 ]; then RIG_OBSERVATION=missing; RIG_OBSERVATION_DETAIL=not-installed; return 0; fi
       if [ -z "$observed_source" ]; then RIG_OBSERVATION=drifted; RIG_OBSERVATION_DETAIL=provenance-missing; return 0; fi
       if [ "$observed_source" != "$source" ]; then RIG_OBSERVATION=drifted; RIG_OBSERVATION_DETAIL='source-mismatch'; return 0; fi
-      version=
-      if rig_get_value "$section_name" version; then version=$RIG_VALUE; fi
       rig_skills_cli_load_lock
       locked=0
       installed_ref=

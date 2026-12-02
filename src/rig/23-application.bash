@@ -136,9 +136,9 @@ rig_apply_skill() {
       [ "$RIG_OBSERVATION" != present ] || return 0
       rig_provider_executable skills-cli skills-cli skill || return 2
       executable=$RIG_VALUE
-      rig_get_value "$section_name" source || return 2
-      source=$RIG_VALUE
-      if rig_get_value "$section_name" version; then source=$source#$RIG_VALUE; fi
+      rig_skill_pin "$section_name" || return 2
+      source=$RIG_SKILL_SOURCE
+      [ -z "$RIG_SKILL_VERSION" ] || source=$source#$RIG_SKILL_VERSION
       rig_skill_source_name "$skill" || return 2
       source_skill=$RIG_VALUE
       RIG_INVOKE_ARGUMENTS=(add "$source" --global --skill "$source_skill")
