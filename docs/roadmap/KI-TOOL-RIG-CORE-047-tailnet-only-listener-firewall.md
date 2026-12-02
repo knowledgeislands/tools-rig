@@ -62,7 +62,7 @@ Evidence gathered read-only on 2026-10-13 (`sol` was still on macOS 26.5.2, buil
 
 ## Files touched
 
-Planning changes this record, [KI-TOOL-RIG-CORE-046](https://github.com/knowledgeislands/tools-rig/blob/5d7af1c5101d19438aff80973b483c227255a907/docs/roadmap/KI-TOOL-RIG-CORE-046-remote-access-and-continuity.md) and [the issue ledger](_ISSUES.md) only. Expected delivery scope:
+Planning changes this record, [KI-TOOL-RIG-CORE-046](https://github.com/knowledgeislands/tools-rig/blob/5d7af1c5101d19438aff80973b483c227255a907/docs/roadmap/KI-TOOL-RIG-CORE-046-remote-access-and-continuity.md) and [the issue ledger](_index.md) only. Expected delivery scope:
 
 - [Declarations](../../src/rig/05-declarations.bash), [runtime help](../../src/rig/00-runtime.bash), [configuration](../../src/rig/10-configuration.bash), [orchestration](../../src/rig/20-orchestration.bash), [observation](../../src/rig/22-observation.bash), [application](../../src/rig/23-application.bash), [sudo session](../../src/rig/28-sudo-session.bash), [commands](../../src/rig/30-commands.bash), a new `src/rig/2N-firewall.bash` module, and the assembled [executable](../../bin/rig).
 - New `tests/rig-firewall.bats`; [isolation helper](../../tests/helpers/isolate.bash) (system-root redirect and `sudo`/`pfctl`/`netstat` stubs); [sudo-session tests](../../tests/rig-sudo-session.bats), [profile-authority tests](../../tests/rig-profile-authority.bats) and [command-surface tests](../../tests/rig-cli-surface.bats) where shared behaviour changes.
