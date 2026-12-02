@@ -1,11 +1,11 @@
 ---
-id: ADR-KI-TOOL-RIG-009
+ki-id: ADR-KI-TOOL-RIG-009
 title: 'System-Domain Resources Under an Attended Grant'
 date: 2026-10-14
-status: proposed
-decision_type: architecture
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/adr
-decision_depends_on: [ADR-KI-TOOL-RIG-006, ADR-KI-TOOL-RIG-008]
+ki-status: proposed
+ki-decision-type: architecture
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/adr
+ki-decision-depends-on: [ADR-KI-TOOL-RIG-006, ADR-KI-TOOL-RIG-008]
 ---
 
 # ADR-KI-TOOL-RIG-009: System-Domain Resources Under an Attended Grant

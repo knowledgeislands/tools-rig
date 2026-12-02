@@ -1,11 +1,11 @@
 ---
-id: ADR-KI-TOOL-RIG-010
+ki-id: ADR-KI-TOOL-RIG-010
 title: 'Linux Firewall Through a Rig-Owned nftables Table'
 date: 2026-10-14
-status: proposed
-decision_type: architecture
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/adr
-decision_depends_on: [ADR-KI-TOOL-RIG-009]
+ki-status: proposed
+ki-decision-type: architecture
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/adr
+ki-decision-depends-on: [ADR-KI-TOOL-RIG-009]
 ---
 
 # ADR-KI-TOOL-RIG-010: Linux Firewall Through a Rig-Owned nftables Table

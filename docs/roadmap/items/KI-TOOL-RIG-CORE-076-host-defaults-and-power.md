@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-RIG-CORE-076
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-076
+ki-area: CORE
 title: Host defaults and power
-priority: medium
-size: m
-assignee: owner
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-10-30T11:00:00Z
-updated_at: 2026-10-30T11:00:00Z
+ki-priority: medium
+ki-size: m
+ki-assignee: owner
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-10-30T11:00:00Z
+ki-updated-at: 2026-10-30T11:00:00Z
 ---
 
 # KI-TOOL-RIG-CORE-076: Host defaults and power
@@ -23,8 +23,8 @@ A profile can declare a Mac's display-sleep and screen-saver timeouts, so that a
 
 On 30 October 2026 Amphetamine crashed on `sol` and the displays went off overnight, stopping the tower app. Kris set the fallback by hand: `sudo pmset -c displaysleep 0` and `defaults -currentHost write com.apple.screensaver idleTime -int 600`. Rig can declare neither.
 
-- **Per-host defaults.** The screen saver's idle time lives in the per-host (ByHost) preferences that `defaults -currentHost` writes. [RIG-CONF-017](../specs/configuration.md) `macos-defaults` settings take a `domain` and `key` but have no host scope, so they write the ordinary user domain, which macOS ignores for this key.
-- **Power settings.** `pmset` needs root and distinguishes power sources (`-c` charger, `-b` battery, `-a` all). Rig has no power resource. [RIG-ORCH-043](../specs/orchestration.md) already gives an attended `apply --sudo` session to firewall declarations, which is the pattern a power resource would follow.
+- **Per-host defaults.** The screen saver's idle time lives in the per-host (ByHost) preferences that `defaults -currentHost` writes. [RIG-CONF-017](../../specs/configuration.md) `macos-defaults` settings take a `domain` and `key` but have no host scope, so they write the ordinary user domain, which macOS ignores for this key.
+- **Power settings.** `pmset` needs root and distinguishes power sources (`-c` charger, `-b` battery, `-a` all). Rig has no power resource. [RIG-ORCH-043](../../specs/orchestration.md) already gives an attended `apply --sudo` session to firewall declarations, which is the pattern a power resource would follow.
 
 The consumer is PERSONAL-DOTFILES-UE-115 in the dotfiles repository.
 

@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-RIG-CORE-047
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-047
+ki-area: CORE
 title: Tailnet-only listener firewall
-theme: rig
-kind: deliver
-horizon: now
-status: in-progress
-blocks: []
-blocked_by: []
-baseline_ref: 39499cd6566b2fa02f9c66476eda53f052ccb351
-created_at: 2026-10-13T22:48:41Z
-updated_at: 2026-10-24T13:19:38Z
+ki-theme: rig
+ki-kind: deliver
+ki-horizon: now
+ki-status: in-progress
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: 39499cd6566b2fa02f9c66476eda53f052ccb351
+ki-created-at: 2026-10-13T22:48:41Z
+ki-updated-at: 2026-10-24T13:19:38Z
 ---
 
 # KI-TOOL-RIG-CORE-047: Tailnet-Only Listener Firewall
@@ -27,7 +27,7 @@ macOS Screen Sharing has no per-interface setting: launchd holds its socket on e
 
 ## Boundary
 
-- **In:** a new `firewall` resource kind with a built-in `macos-pf` provider; declaration validation; read-only observation in `rig status` and `rig doctor`; `rig apply --sudo` install and repair; catalogue-scoped retirement under [ADR-KI-TOOL-RIG-008](../decisions/ADR-KI-TOOL-RIG-008-catalogue-scoped-resource-retirement.md); `rig show` and `rig explain` presentation; specification, guide, help, manual, changelog and test alignment.
+- **In:** a new `firewall` resource kind with a built-in `macos-pf` provider; declaration validation; read-only observation in `rig status` and `rig doctor`; `rig apply --sudo` install and repair; catalogue-scoped retirement under [ADR-KI-TOOL-RIG-008](../../decisions/ADR-KI-TOOL-RIG-008-catalogue-scoped-resource-retirement.md); `rig show` and `rig explain` presentation; specification, guide, help, manual, changelog and test alignment.
 - **Out:** turning Screen Sharing on or off and choosing its users ([KI-TOOL-RIG-CORE-046](https://github.com/knowledgeislands/tools-rig/blob/5d7af1c5101d19438aff80973b483c227255a907/docs/roadmap/KI-TOOL-RIG-CORE-046-remote-access-and-continuity.md)); SSH server settings, keys and port 22, which this record never filters; the macOS application firewall (`socketfilterfw`), which Rig neither enables nor reads as part of this resource; installing or configuring Tailscale; arbitrary CIDR allow-lists, outbound rules, NAT or general firewall management; editing `/etc/pf.conf` or Apple's `/etc/pf.anchors/com.apple`; any personal declaration, which belongs to the person's Rig configuration in the chezmoi source.
 - **Linux, explicit non-goal for this record.** No Linux profile exists yet. The declaration below is provider-neutral, so a later record can add a `linux-nftables` (or `ufw`) provider that filters on `tailscale0` without changing the schema. On Linux, a selected `macos-pf` declaration is refused by the existing resource-platform rule.
 
@@ -42,17 +42,17 @@ Evidence gathered read-only on 2026-10-13 (`sol` was still on macOS 26.5.2, buil
 - **pf state needs root.** `pfctl -s info` and `pfctl -sr` both fail with "/dev/pf: Permission denied" for the user, so an unprivileged `rig doctor` cannot see loaded rules.
 - **Application firewall is off** on both ("Firewall is disabled. (State = 0)", stealth mode off).
 - **Screen Sharing exposure.** `netstat` shows `*.5900` listening on tcp4 and tcp6 on both machines, owned by `launchd:1`, while `system/com.apple.screensharing` is "not running" (socket-activated). SSH `*.22` likewise listens on all addresses. No UDP 5900 or 3283 listener was present at observation time.
-- **Rig's listener source cannot see it.** The [RIG-ORCH-031](../specs/orchestration.md) snapshot uses unprivileged `lsof -iTCP -sTCP:LISTEN`, which returns nothing for the launchd-owned 5900 socket; unprivileged `netstat -anv -p tcp` does report it with owner `launchd:1`.
+- **Rig's listener source cannot see it.** The [RIG-ORCH-031](../../specs/orchestration.md) snapshot uses unprivileged `lsof -iTCP -sTCP:LISTEN`, which returns nothing for the launchd-owned 5900 socket; unprivileged `netstat -anv -p tcp` does report it with owner `launchd:1`.
 - **Tailscale interface names are unstable.** `sol` carries its tailnet address `100.90.130.74` and `fd7a:115c:a1e0::b636:824c` on `utun8`; `terra` carries `100.96.126.29` on `utun2`. Each has ten or more other `utun` interfaces (iCloud Private Relay and, on `sol`, a NordVPN helper), so no interface name can be declared.
 - **Other pf users.** `sol` has a NordVPN privileged helper (`com.nordvpn.macos.helper`). VPN clients may load their own pf rules for kill-switch or LAN features.
-- **Rig has no system-domain resource yet.** Existing launchd resources live in `gui/<uid>`; the only administrator path is [RIG-ORCH-043](../specs/orchestration.md)'s attended `apply --sudo` grant, which the software-removal adapter consumes through `sudo -n`.
+- **Rig has no system-domain resource yet.** Existing launchd resources live in `gui/<uid>`; the only administrator path is [RIG-ORCH-043](../../specs/orchestration.md)'s attended `apply --sudo` grant, which the software-removal adapter consumes through `sudo -n`.
 
 ## Steps
 
 - [x] After Kris approves this plan, re-read authority and source, establish the immutable implementation baseline through `ki-implement`, and keep the agreed boundary. Stop for review if source drift changes the resource, sudo or retirement assumptions below.
-- [x] Register `firewall` as a setup declaration and add the `macos-pf` built-in provider. Validate the shape in [Proposed contract](#proposed-contract-for-owner-review): required text fields, `provider = "macos-pf"`, `platforms = ["macos"]`, a reverse-DNS `locator`, non-empty unique `ports` of the form `tcp:N` or `udp:N` with N in 1–65535, `allow = ["tailnet"]` as the only accepted value, and the shared `requires`, `depends-on` and `profiles` fields. Reject `tcp:22` and `udp:22`. Add locator uniqueness and a native-target conflict for two selected firewall declarations naming the same protocol and port (extend [RIG-ORCH-027](../specs/orchestration.md)).
+- [x] Register `firewall` as a setup declaration and add the `macos-pf` built-in provider. Validate the shape in [Proposed contract](#proposed-contract-for-owner-review): required text fields, `provider = "macos-pf"`, `platforms = ["macos"]`, a reverse-DNS `locator`, non-empty unique `ports` of the form `tcp:N` or `udp:N` with N in 1–65535, `allow = ["tailnet"]` as the only accepted value, and the shared `requires`, `depends-on` and `profiles` fields. Reject `tcp:22` and `udp:22`. Add locator uniqueness and a native-target conflict for two selected firewall declarations naming the same protocol and port (extend [RIG-ORCH-027](../../specs/orchestration.md)).
 - [x] Render deterministically from the declaration, never from a template the person supplies: the anchor rule file and a system LaunchDaemon property list, each opening with the existing "Managed by rig" ownership comment. The anchor passes the declared ports on `lo0` and between tailnet addresses (source and destination both in `100.64.0.0/10`, or both in `fd7a:115c:a1e0::/48`), then blocks the declared ports from anywhere else. Every rendered rule names a declared port; there is no rule without a port match and no outbound rule.
-- [x] Observe without privilege: rendered and on-disk anchor file and daemon property list compared byte for byte; `launchctl print system/LOCATOR` for load state and last exit code; and a new fixed read-only `netstat -an` listener source (injectable as `RIG_NETSTAT_COMMAND`) for whether each declared port is listening on all addresses. Report `present`, `missing`, `drifted`, or `unavailable` per [RIG-STATE-021](../specs/state.md), with the drift reasons in [Proposed contract](#proposed-contract-for-owner-review). Read-only commands never call `sudo` or `pfctl`.
+- [x] Observe without privilege: rendered and on-disk anchor file and daemon property list compared byte for byte; `launchctl print system/LOCATOR` for load state and last exit code; and a new fixed read-only `netstat -an` listener source (injectable as `RIG_NETSTAT_COMMAND`) for whether each declared port is listening on all addresses. Report `present`, `missing`, `drifted`, or `unavailable` per [RIG-STATE-021](../../specs/state.md), with the drift reasons in [Proposed contract](#proposed-contract-for-owner-review). Read-only commands never call `sudo` or `pfctl`.
 - [x] Apply only under `rig apply --sudo`, through the existing attended grant with `sudo -n`; without the grant, or in an unattended run, report the resource `incomplete` with `administrator-grant-required` and touch nothing. Order: validate the rendered anchor with `pfctl -n -f FILE`; install the anchor file and property list root-owned `0644`; `launchctl bootstrap system` (bootout first when replacing, using the existing release wait); load and enable with `pfctl -E -a com.apple/LOCATOR -f FILE`; re-read the loaded anchor with `pfctl -a com.apple/LOCATOR -s rules` and fail unless it matches the rendered rules. A correct, loaded resource is a no-op. Never write `/etc/pf.conf`, never call `socketfilterfw`, never flush any anchor but Rig's own.
 - [x] Retire under ADR-KI-TOOL-RIG-008 when the catalogue no longer declares the locator: `launchctl bootout system/LOCATOR`, `pfctl -a com.apple/LOCATOR -F all`, then remove the property list and anchor file. Do not disable pf with `-X`: pf stays enabled with Apple's default anchors only until the next restart, which filters nothing. Profile deselection alone does not retire, as for every resource.
 - [x] Extend `sudo` need detection in `rig_sudo_start` so a firewall that needs work counts, and a satisfied one does not prompt. Dry-run prints the rendered rules, files and commands with no `sudo`, `pfctl`, `launchctl` or file write.
@@ -62,11 +62,11 @@ Evidence gathered read-only on 2026-10-13 (`sol` was still on macOS 26.5.2, buil
 
 ## Files touched
 
-Planning changes this record, [KI-TOOL-RIG-CORE-046](https://github.com/knowledgeislands/tools-rig/blob/5d7af1c5101d19438aff80973b483c227255a907/docs/roadmap/KI-TOOL-RIG-CORE-046-remote-access-and-continuity.md) and [the issue ledger](_index.md) only. Expected delivery scope:
+Planning changes this record, [KI-TOOL-RIG-CORE-046](https://github.com/knowledgeislands/tools-rig/blob/5d7af1c5101d19438aff80973b483c227255a907/docs/roadmap/KI-TOOL-RIG-CORE-046-remote-access-and-continuity.md) and [the issue ledger](../_index.md) only. Expected delivery scope:
 
-- [Declarations](../../src/rig/05-declarations.bash), [runtime help](../../src/rig/00-runtime.bash), [configuration](../../src/rig/10-configuration.bash), [orchestration](../../src/rig/20-orchestration.bash), [observation](../../src/rig/22-observation.bash), [application](../../src/rig/23-application.bash), [sudo session](../../src/rig/28-sudo-session.bash), [commands](../../src/rig/30-commands.bash), a new `src/rig/2N-firewall.bash` module, and the assembled [executable](../../bin/rig).
-- New `tests/rig-firewall.bats`; [isolation helper](../../tests/helpers/isolate.bash) (system-root redirect and `sudo`/`pfctl`/`netstat` stubs); [sudo-session tests](../../tests/rig-sudo-session.bats), [profile-authority tests](../../tests/rig-profile-authority.bats) and [command-surface tests](../../tests/rig-cli-surface.bats) where shared behaviour changes.
-- [Configuration](../specs/configuration.md), [orchestration](../specs/orchestration.md) and [state](../specs/state.md) specifications; [operational resources](../guides/user/operational-resources.md) and [commands](../guides/user/commands.md) guides; [README](../../README.md); [manual](../../man/rig.1); [changelog](../../CHANGELOG.md).
+- [Declarations](../../../src/rig/05-declarations.bash), [runtime help](../../../src/rig/00-runtime.bash), [configuration](../../../src/rig/10-configuration.bash), [orchestration](../../../src/rig/20-orchestration.bash), [observation](../../../src/rig/22-observation.bash), [application](../../../src/rig/23-application.bash), [sudo session](../../../src/rig/28-sudo-session.bash), [commands](../../../src/rig/30-commands.bash), a new `src/rig/2N-firewall.bash` module, and the assembled [executable](../../../bin/rig).
+- New `tests/rig-firewall.bats`; [isolation helper](../../../tests/helpers/isolate.bash) (system-root redirect and `sudo`/`pfctl`/`netstat` stubs); [sudo-session tests](../../../tests/rig-sudo-session.bats), [profile-authority tests](../../../tests/rig-profile-authority.bats) and [command-surface tests](../../../tests/rig-cli-surface.bats) where shared behaviour changes.
+- [Configuration](../../specs/configuration.md), [orchestration](../../specs/orchestration.md) and [state](../../specs/state.md) specifications; [operational resources](../../guides/user/operational-resources.md) and [commands](../../guides/user/commands.md) guides; [README](../../../README.md); [manual](../../../man/rig.1); [changelog](../../../CHANGELOG.md).
 
 ## Verify
 
@@ -76,7 +76,7 @@ Every test calls `rig_test_isolate` first and asserts on stub argument logs, nev
 - **Rendering:** the anchor for `["tcp:5900", "udp:5900"]` matches a golden file exactly; every rule names port 5900; no rule names 22 or carries no port; IPv4 and IPv6 tailnet ranges appear on both source and destination; the property list runs `/sbin/pfctl` with literal argv, `RunAtLoad`, and `WatchPaths` on `/etc/pf.conf`.
 - **Read-only boundary:** `status`, `doctor`, `show`, `explain` and `apply --dry-run` log no `sudo`, `pfctl`, `launchctl bootstrap|bootout` or file write under the redirected system root, with or without a cached grant.
 - **Observation:** files and loaded daemon with last exit 0 are `present`; absent files `missing`; edited anchor or property list, unloaded daemon or non-zero last exit `drifted`; a declared port listening on all addresses while the restriction is missing or drifted adds `exposed-beyond-tailnet`; a present restriction with an all-addresses listener is healthy with the note that kernel rules are unverified without administrator rights; `netstat` failure or Linux reports `unavailable`.
-- **Apply:** with a grant, the exact ordered argv (`pfctl -n`, install, bootstrap, `pfctl -E -a … -f`, `pfctl -a … -s rules`) runs once; a second apply is a no-op; a `pfctl -n` failure installs nothing; a reread mismatch is a failure; without `--sudo` the resource is `incomplete` with `administrator-grant-required` and no native call; a refused grant dispatches nothing ([RIG-ORCH-043](../specs/orchestration.md)). `/etc/pf.conf` and `socketfilterfw` never appear in any log.
+- **Apply:** with a grant, the exact ordered argv (`pfctl -n`, install, bootstrap, `pfctl -E -a … -f`, `pfctl -a … -s rules`) runs once; a second apply is a no-op; a `pfctl -n` failure installs nothing; a reread mismatch is a failure; without `--sudo` the resource is `incomplete` with `administrator-grant-required` and no native call; a refused grant dispatches nothing ([RIG-ORCH-043](../../specs/orchestration.md)). `/etc/pf.conf` and `socketfilterfw` never appear in any log.
 - **Retirement:** deleting the declaration retires exactly the receipted locator in the order above and leaves pf enabled; deselecting the profile retires nothing; a failed retirement keeps the receipt row.
 
 Run focused fixtures with stdin closed:
@@ -85,7 +85,7 @@ Run focused fixtures with stdin closed:
 bats tests/rig-firewall.bats tests/rig-sudo-session.bats tests/rig-profile-authority.bats tests/rig-cli-surface.bats </dev/null
 ```
 
-Then run [Develop Rig's complete gate](../guides/developer/README.md#verify-the-repository), including a hostile inherited `XDG_STATE_HOME` run because the isolation helper changes. Do not run native-provider smoke against live pf.
+Then run [Develop Rig's complete gate](../../guides/developer/_index.md#verify-the-repository), including a hostile inherited `XDG_STATE_HOME` run because the isolation helper changes. Do not run native-provider smoke against live pf.
 
 **Live acceptance, withheld from the delivery grant.** After review, and only with Kris's separate approval at the machine, Kris, or an attended session Kris directs, applies the personal declaration on `terra` first, then `sol` on macOS 27, and checks: SSH over the tailnet still connects; `vnc://` over the tailnet still connects; Screen Sharing on the LAN address from another device is refused; `sudo pfctl -a com.apple/LOCATOR -s rules` survives a restart; turning NordVPN on and off on `sol` leaves the anchor loaded. Record any failure as a follow-up rather than widening this record.
 
@@ -97,7 +97,7 @@ Then run [Develop Rig's complete gate](../guides/developer/README.md#verify-the-
 
 ### Decision Records
 
-Propose one ADR at delivery, `ADR-KI-TOOL-RIG-009` (system-domain resources under an attended grant): Rig's first resource that writes outside the user's home and needs root, why it uses a `com.apple/` child anchor and a Rig-owned LaunchDaemon rather than editing `/etc/pf.conf`, and why read-only commands accept unprivileged evidence. [ADR-KI-TOOL-RIG-006](../decisions/ADR-KI-TOOL-RIG-006-declarative-operational-resources.md) and ADR-KI-TOOL-RIG-008 stay unchanged.
+Propose one ADR at delivery, `ADR-KI-TOOL-RIG-009` (system-domain resources under an attended grant): Rig's first resource that writes outside the user's home and needs root, why it uses a `com.apple/` child anchor and a Rig-owned LaunchDaemon rather than editing `/etc/pf.conf`, and why read-only commands accept unprivileged evidence. [ADR-KI-TOOL-RIG-006](../../decisions/ADR-KI-TOOL-RIG-006-declarative-operational-resources.md) and ADR-KI-TOOL-RIG-008 stay unchanged.
 
 ### Specifications
 
@@ -105,7 +105,7 @@ Add a configuration requirement for firewall declarations after RIG-CONF-029; ex
 
 ### Guides
 
-Add "Restrict a listener to the tailnet" to [operational resources](../guides/user/operational-resources.md): a synthetic declaration, what Rig installs and where, that it needs `apply --sudo`, what doctor can and cannot see, how persistence works, and an emergency rollback that needs no Rig (`sudo pfctl -a com.apple/LOCATOR -F all` and `sudo launchctl bootout system/LOCATOR`), stated before the apply step. Update [commands](../guides/user/commands.md), help, the manual and the changelog for the new kind. The chezmoi macOS workstation guide is owned elsewhere; its "Remote access" pointer is a follow-up for that thread.
+Add "Restrict a listener to the tailnet" to [operational resources](../../guides/user/operational-resources.md): a synthetic declaration, what Rig installs and where, that it needs `apply --sudo`, what doctor can and cannot see, how persistence works, and an emergency rollback that needs no Rig (`sudo pfctl -a com.apple/LOCATOR -F all` and `sudo launchctl bootout system/LOCATOR`), stated before the apply step. Update [commands](../../guides/user/commands.md), help, the manual and the changelog for the new kind. The chezmoi macOS workstation guide is owned elsewhere; its "Remote access" pointer is a follow-up for that thread.
 
 ### Roadmap
 
@@ -115,7 +115,7 @@ Kris approved adoption in Decision 48 and this plan in Decision 49, so this reco
 
 ### Delivered
 
-Delivered within the approved boundary from baseline `39499cd6566b2fa02f9c66476eda53f052ccb351`, using fixtures only. Rig now accepts a `[firewall.ID]` declaration with the built-in `macos-pf` provider. It renders a `com.apple/LOCATOR` child anchor and a system LaunchDaemon, observes them without privilege, applies and retires them only under `apply --sudo`, and leaves `/etc/pf.conf`, the application firewall and other anchors alone. Proposed [ADR-KI-TOOL-RIG-009](../decisions/ADR-KI-TOOL-RIG-009-system-domain-resources-under-an-attended-grant.md) records the system-domain decision.
+Delivered within the approved boundary from baseline `39499cd6566b2fa02f9c66476eda53f052ccb351`, using fixtures only. Rig now accepts a `[firewall.ID]` declaration with the built-in `macos-pf` provider. It renders a `com.apple/LOCATOR` child anchor and a system LaunchDaemon, observes them without privilege, applies and retires them only under `apply --sudo`, and leaves `/etc/pf.conf`, the application firewall and other anchors alone. Proposed [ADR-KI-TOOL-RIG-009](../../decisions/ADR-KI-TOOL-RIG-009-system-domain-resources-under-an-attended-grant.md) records the system-domain decision.
 
 Excluded, as the approval requires: no personal declaration, no `rig apply` on `terra` or `sol`, no live pf, `sudo` or `launchctl` operation, and no acceptance, pruning or release. The live acceptance checks in [Verify](#verify) are withheld for Kris's separate approval.
 
@@ -143,7 +143,7 @@ Deviations and interpretations for review:
 All commands were run locally on 14 October 2026 with stdin closed. No live `sudo`, `pfctl`, `launchctl` load or unload, or Rig apply was run.
 
 - Focused set, `bats tests/rig-firewall.bats tests/rig-sudo-session.bats tests/rig-profile-authority.bats tests/rig-cli-surface.bats </dev/null`: 33 of 33 passed.
-- Complete gate from [Develop Rig](../guides/developer/README.md#verify-the-repository):
+- Complete gate from [Develop Rig](../../guides/developer/_index.md#verify-the-repository):
   - `ki repo audit --repo .`: no failures. One existing warning (HOOK-1, no committed pre-commit gate) is unrelated.
   - `shellcheck` and `bash -n` on every listed script: clean.
   - `scripts/assemble-rig --check`: current.
@@ -319,7 +319,7 @@ profiles = ["studio"]
 - **Other pf users.** A VPN client (NordVPN on `sol`) may replace the main ruleset or flush anchors. The daemon's `WatchPaths` does not catch that. Covered by the live NordVPN check; a periodic re-assertion is the fallback if it fails (see FW-PERSIST).
 - **pf left enabled.** Rig enables pf and does not disable it on retirement, so other components' references are never released by Rig. With only Apple's anchors loaded this filters nothing.
 - **Range, not own address.** The rule matches Tailscale's whole ranges on source and destination, not the Mac's own tailnet address, and names no interface. See [Range correction](#range-correction) for the two residual exposures this leaves.
-- **System-domain blast radius.** First Rig resource outside `$HOME`. Tests redirect every system path through `RIG_SYSTEM_ROOT` and stub every privileged command; [AGENTS.md](../../AGENTS.md) already forbids reproducing a destructive defect against the live machine.
+- **System-domain blast radius.** First Rig resource outside `$HOME`. Tests redirect every system path through `RIG_SYSTEM_ROOT` and stub every privileged command; [AGENTS.md](../../../AGENTS.md) already forbids reproducing a destructive defect against the live machine.
 
 ### Decisions for Kris
 

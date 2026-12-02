@@ -22,6 +22,6 @@ Release publication has additional steps in [Release Rig](releasing.md).
 
 ## Verify the repository
 
-- [ ] Run the ShellCheck, Bash syntax, assembly drift, benchmark, native-provider smoke, Bats, mandoc, and diff checks in [Develop Rig](README.md).
+- [ ] Run the ShellCheck, Bash syntax, assembly drift, benchmark, native-provider smoke, Bats, mandoc, and diff checks in [Develop Rig](_index.md).
 - [ ] Use the two-second reference benchmark budget when assessing parser, resolution, or query performance.
 - [ ] Exercise affected commands against isolated fixtures and, when safe and relevant, a live personal catalogue without applying changes.

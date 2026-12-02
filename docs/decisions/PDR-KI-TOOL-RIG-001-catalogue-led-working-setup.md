@@ -1,11 +1,11 @@
 ---
-id: PDR-KI-TOOL-RIG-001
+ki-id: PDR-KI-TOOL-RIG-001
 title: 'Catalogue-led Working Setup'
 date: 2026-09-30
-status: current
-decision_type: product
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/pdr
-decision_depends_on: [GDR-KI-TOOL-RIG-001]
+ki-status: current
+ki-decision-type: product
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/pdr
+ki-decision-depends-on: [GDR-KI-TOOL-RIG-001]
 ---
 
 # PDR-KI-TOOL-RIG-001: Catalogue-led Working Setup

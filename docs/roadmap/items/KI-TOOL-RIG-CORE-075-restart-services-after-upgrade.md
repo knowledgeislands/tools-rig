@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-RIG-CORE-075
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-075
+ki-area: CORE
 title: Restart services after upgrade
-priority: medium
-size: m
-assignee: owner
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-10-30T02:30:00Z
-updated_at: 2026-10-30T02:30:00Z
+ki-priority: medium
+ki-size: m
+ki-assignee: owner
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-10-30T02:30:00Z
+ki-updated-at: 2026-10-30T02:30:00Z
 ---
 
 # KI-TOOL-RIG-CORE-075: Restart services after upgrade
@@ -23,7 +23,7 @@ When `rig upgrade` advances a tool, a running service that names that tool throu
 
 On 27 October 2026 `rig upgrade` advanced the uv tool `headroom` from 0.41.0 to 0.42.0 on `sol`. The always-on Headroom proxy kept running 0.41.0 from 24 October until Kris restarted it by hand on 30 October. Because the proxy reads its dashboard page from the installed package on each request, the page and the data behind it came from different versions, and the dashboard drew an empty frame. Nothing reported the stale process: `rig doctor` checks that a service is loaded and running, not which installed version it runs.
 
-[RIG-ORCH-024](../specs/orchestration.md) makes upgrades declaration-scoped and says nothing about the services that use an upgraded tool. [RIG-CONF-016](../specs/configuration.md) already lets a service or scheduled job name its subject `tool`, so the link the behaviour needs exists in the schema.
+[RIG-ORCH-024](../../specs/orchestration.md) makes upgrades declaration-scoped and says nothing about the services that use an upgraded tool. [RIG-CONF-016](../../specs/configuration.md) already lets a service or scheduled job name its subject `tool`, so the link the behaviour needs exists in the schema.
 
 The consumer side is in the dotfiles repository: PERSONAL-DOTFILES-UE-101 declares the Headroom deployment as a Rig service carrying that link, and PERSONAL-DOTFILES-UE-099 adds the links for the Paperclip and Observatory services.
 

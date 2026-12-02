@@ -54,19 +54,19 @@ Use `rig init` for new, unversioned configuration and `rig repair` for a preview
 
 Use `--json`, or its equivalent `--format json`, with `show`, `status`, `doctor`, `apply`, `remove`, or `upgrade` when a script needs complete values. Long-option values may follow `=`, `-n` is short for `--dry-run`, and `--` ends the options. `status --retired` adds private, informational evidence for [explicitly retired applications](docs/guides/user/retired-applications.md), without cleanup or health findings. Capture emits discovery text or additive TOML. Use the [existing-configuration guide](docs/guides/user/migrating-command-surface.md) to review configuration and scheduled operations. Unknown commands print an error and current usage.
 
-The [user-guide journey](docs/guides/user/README.md) then introduces profiles, machine resources, user-level skills, provider boundaries, and publication in stages. Use `man rig` for the exhaustive command and configuration reference.
+The [user-guide journey](docs/guides/user/_index.md) then introduces profiles, machine resources, user-level skills, provider boundaries, and publication in stages. Use `man rig` for the exhaustive command and configuration reference.
 
 ## Documentation
 
-- [User guides](docs/guides/user/README.md) explain how to adopt and operate Rig.
-- [Developer guides](docs/guides/developer/README.md) explain how to change and release Rig.
+- [User guides](docs/guides/user/_index.md) explain how to adopt and operate Rig.
+- [Developer guides](docs/guides/developer/_index.md) explain how to change and release Rig.
 - [Decision Records](docs/decisions/_index.md) explain durable architectural choices.
 - [Specifications](docs/specs/index.md) define accepted, testable behaviour.
 - [Roadmap](ROADMAP.md) identifies canonical forward work.
 
 ## Contributing
 
-Pull requests are welcome. Start with [Develop Rig](docs/guides/developer/README.md) and use the [definition of done](docs/guides/developer/definition-of-done.md) before presenting a change for review.
+Pull requests are welcome. Start with [Develop Rig](docs/guides/developer/_index.md) and use the [definition of done](docs/guides/developer/definition-of-done.md) before presenting a change for review.
 
 ## License
 

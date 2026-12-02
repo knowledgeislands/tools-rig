@@ -1,6 +1,6 @@
 ---
-areas: { CLI: 29, CORE: 89, DIST: 12, MIG: 8 }
-work: ki.sop.tools
+ki-areas: { CLI: 29, CORE: 89, DIST: 12, MIG: 8 }
+ki-work: ki.sop.tools
 ---
 
 # Roadmap issue ledger

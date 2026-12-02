@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-RIG-CORE-086
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-086
+ki-area: CORE
 title: Link companions skip self-updaters
-priority: medium
-size: s
-assignee: owner
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-29T12:22:00Z
-updated_at: 2026-11-29T12:22:00Z
+ki-priority: medium
+ki-size: s
+ki-assignee: owner
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-29T12:22:00Z
+ki-updated-at: 2026-11-29T12:22:00Z
 ---
 
 # KI-TOOL-RIG-CORE-086: Link companions skip self-updaters

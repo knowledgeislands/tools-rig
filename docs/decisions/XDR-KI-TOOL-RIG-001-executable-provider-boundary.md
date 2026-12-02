@@ -1,11 +1,11 @@
 ---
-id: XDR-KI-TOOL-RIG-001
+ki-id: XDR-KI-TOOL-RIG-001
 title: 'Executable Provider Boundary'
 date: 2026-09-30
-status: current
-decision_type: security
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/xdr
-decision_depends_on: [PDR-KI-TOOL-RIG-001, ADR-KI-TOOL-RIG-003]
+ki-status: current
+ki-decision-type: security
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/xdr
+ki-decision-depends-on: [PDR-KI-TOOL-RIG-001, ADR-KI-TOOL-RIG-003]
 ---
 
 # XDR-KI-TOOL-RIG-001: Executable Provider Boundary

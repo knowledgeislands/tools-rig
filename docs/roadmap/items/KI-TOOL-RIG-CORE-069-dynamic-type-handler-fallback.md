@@ -1,20 +1,20 @@
 ---
-id: KI-TOOL-RIG-CORE-069
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-069
+ki-area: CORE
 title: Dynamic-type handler fallback
-purpose: corrective
-theme: rig
-kind: deliver
-status: draft
-horizon: now
-priority: medium
-size: s
-assignee: owner
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-10-19T22:30:17Z
-updated_at: 2026-11-14T03:05:00Z
+ki-purpose: corrective
+ki-theme: rig
+ki-kind: deliver
+ki-status: draft
+ki-horizon: now
+ki-priority: medium
+ki-size: s
+ki-assignee: owner
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-10-19T22:30:17Z
+ki-updated-at: 2026-11-14T03:05:00Z
 ---
 
 # Set a Default Application for an Extension With No Declared Content Type
@@ -34,20 +34,20 @@ The [toml-review run](/Users/krisbrown/.local/state/ki/agents/chezmoi/toml-revie
 - **In: a fallback for dynamic types.** When the resolved type is dynamic, assign the handler through an interface that accepts it. The candidate the carry report named is `NSWorkspace` `setDefaultApplicationAtURL:toOpenContentType:completionHandler:` with a `UTType` built from the extension. Planning confirms on a real Mac which interface works, and whether a declared type should take the same path.
 - **In: matching observation.** Observe the handler for an undeclared extension the same way it is assigned, so a successful apply does not still read as drifted.
 - **In: a clear failure.** If no interface can assign the handler, report a named detail such as `undeclared-content-type` in apply and doctor.
-- **In: tests and guide.** Cover the dynamic-type branch in `tests/rig-default-applications.bats` through the bridge fixture, and state the behaviour in the [default applications guide](../guides/user/default-applications.md).
+- **In: tests and guide.** Cover the dynamic-type branch in `tests/rig-default-applications.bats` through the bridge fixture, and state the behaviour in the [default applications guide](../../guides/user/default-applications.md).
 - **Out:** Finder's per-file override, editing third-party `Info.plist` files, registering a type on an application's behalf, and any apply on `sol` or `terra` during delivery. The attended carry on each Mac follows the release.
 
 ## Current state
 
 Historical diagnosis grounded at `66c9c57` on 20 October 2026 from source and read-only Launch Services observation on `sol` (macOS 27.0.1, build 26A434). No handler was registered or set.
 
-- **Bridge.** [`29-default-applications.bash`](../../src/rig/29-default-applications.bash) holds the static bridge `RIG_DEFAULT_HANDLER_SCRIPT`. Its `contentType()` calls `UTTypeCreatePreferredIdentifierForTag` with a null conforming type. Observe calls `LSCopyDefaultRoleHandlerForContentType` and apply calls `LSSetDefaultRoleHandlerForContentType`, both with all roles. A non-zero setter code throws `handler assignment failed: <code>`. Nothing in the bridge detects a dynamic type.
+- **Bridge.** [`29-default-applications.bash`](../../../src/rig/29-default-applications.bash) holds the static bridge `RIG_DEFAULT_HANDLER_SCRIPT`. Its `contentType()` calls `UTTypeCreatePreferredIdentifierForTag` with a null conforming type. Observe calls `LSCopyDefaultRoleHandlerForContentType` and apply calls `LSSetDefaultRoleHandlerForContentType`, both with all roles. A non-zero setter code throws `handler assignment failed: <code>`. Nothing in the bridge detects a dynamic type.
 - **Two dynamic identifiers.** For `toml`, the legacy call with a null conforming type returns `dyn.age81k55rru`. `UTType typeWithFilenameExtension:` and the legacy call conforming to `public.data` both return `dyn.ah62d4rv4ge81k55rru`, with `dynamic` true. `rs` shows the same split (`dyn.age81e62` against `dyn.ah62d4rv4ge81e62`). For declared extensions (`md`, `yaml`, `json`) all three routes return the same identifier.
 - **Observers agree today.** Copying the handler for either `toml` identifier returns `dev.warp.Warp-Stable`, and `NSWorkspace` `URLForApplicationToOpenContentType:` returns `/Applications/Warp.app`. Warp holds `toml` through its extension claim: `LSHandlers` in the Launch Services secure preferences has no `toml` or `dyn.*` entry. A Rig-assigned declared type, `net.daringfireball.markdown`, is stored there with `LSHandlerRoleAll = dev.zed.zed`.
 - **Native interface present.** `NSWorkspace` responds to `setDefaultApplicationAtURL:toOpenContentType:completionHandler:`, and the bridge can load `UTType` from `UniformTypeIdentifiers` via `NSClassFromString`. `ObjC.import("UniformTypeIdentifiers")` fails, because the framework has no bridge support. JXA under `osascript` runs a JavaScript function as a block, and a main-queue block completes while the bridge spins `NSRunLoop`.
 - **Unproved.** No read-only check can show which setter accepts a dynamic type, so three things remain open. First, -50 is still attributed to the dynamic type only by the carry report. Second, it is unknown whether `LSSetDefaultRoleHandlerForContentType` accepts the `public.data`-conforming `dyn.ah62…` identifier. Third, it is unknown whether `NSWorkspace` calls its completion handler on a thread JXA can receive, and whether it asks for consent. Step 1 settles these on a real Mac with Kris present.
-- **Tests.** [`tests/rig-default-applications.bats`](../../tests/rig-default-applications.bats) stubs `osascript`. The fixture requires the bridge text to contain `LSRegisterURL`, `LSSetDefaultHandlerForURLScheme` and `LSSetDefaultRoleHandlerForContentType`, keys its state by `kind-value`, and models `apply-fail`, `decline`, `observe-fail` and `invalid`. Two macOS-only tests compile and reflect the real bridge, and observe a scheme, without calling a setter.
-- **Specifications.** [RIG-ORCH-044](../specs/orchestration.md) requires extensions to resolve to content types and file types to be assigned with all roles. [RIG-STATE-044](../specs/state.md) requires observation to compare handlers through Launch Services. Neither mentions dynamic types.
+- **Tests.** [`tests/rig-default-applications.bats`](../../../tests/rig-default-applications.bats) stubs `osascript`. The fixture requires the bridge text to contain `LSRegisterURL`, `LSSetDefaultHandlerForURLScheme` and `LSSetDefaultRoleHandlerForContentType`, keys its state by `kind-value`, and models `apply-fail`, `decline`, `observe-fail` and `invalid`. Two macOS-only tests compile and reflect the real bridge, and observe a scheme, without calling a setter.
+- **Specifications.** [RIG-ORCH-044](../../specs/orchestration.md) requires extensions to resolve to content types and file types to be assigned with all roles. [RIG-STATE-044](../../specs/state.md) requires observation to compare handlers through Launch Services. Neither mentions dynamic types.
 
 Planning rechecked against `80ab019ae96fa4b01adfa28ecd7622ce59b73b44` on 30 October 2026. Record history contains the 20 October diagnosis (`6e060d096f1f39fc297fcc4589c43a8f86b6b4bc`) and the 23 October terra evidence (`6ecdd0457bf89cccceaa2b1d2725c6a35dd9c7cf`), with no later probe result. The latter proves that the existing setter can work for TOML on terra, so dynamic types are not universally rejected; it does not establish a working route or explain -50 on sol.
 
@@ -61,7 +61,7 @@ Planning rechecked against `80ab019ae96fa4b01adfa28ecd7622ce59b73b44` on 30 Octo
 - [ ] **4. Name proved dynamic failures.** Define a stable bridge response that the shell can distinguish from a bundle identifier or arbitrary native output. Map a proved dynamic setter rejection to `undeclared-content-type` in apply and doctor without a success receipt. Give completion timeout and observation failure distinct details; do not label an unanswered or declined prompt as a type failure. Preserve declared-type exit-code diagnostics and the confirmation helper's messages. Observation must not manufacture historical setter failure from a handler mismatch; if doctor needs last-apply evidence, use the existing failed-apply evidence path and verify it.
 - [ ] **5. Extend contained tests.** Add fixture cases for the selected route's dynamic success and native rejection, observe/apply identifier agreement, and dynamic completion timeout if the workspace route is needed. Assert apply exits unsuccessfully on rejection or timeout, keeps failed-apply evidence and doctor names the failure; successful recovery clears it. Retain declared extension, explicit UTI, scheme and `confirm-after:<n>`/decline coverage. Verify timeout does not trigger another setter. Extend macOS reflection tests only for the selected symbols, without calling a real setter. Fixture tests must assert route/identifier arguments, not just the presence of symbol text.
 - [ ] **6. Align the public contract.** Amend RIG-ORCH-044 and RIG-STATE-044 for the proved dynamic route, shared identifier and truthful failure reporting. Update the default applications guide with the supported behaviour, named errors and retained confirmation wait. Align the existing default-applications man-page text and changelog with any newly visible behaviour; do not promise support before the route is proved.
-- [ ] **7. Assemble and verify.** Regenerate `bin/rig` with `scripts/assemble-rig --write` and run the complete local gate in [Develop Rig](../guides/developer/README.md#verify-the-repository), with contained Bats fixtures and stdin redirected from `/dev/null`. No live handler apply is part of delivery. An attended carry after release requires its own authority.
+- [ ] **7. Assemble and verify.** Regenerate `bin/rig` with `scripts/assemble-rig --write` and run the complete local gate in [Develop Rig](../../guides/developer/_index.md#verify-the-repository), with contained Bats fixtures and stdin redirected from `/dev/null`. No live handler apply is part of delivery. An attended carry after release requires its own authority.
 
 ## Files touched
 
@@ -77,7 +77,7 @@ Planning rechecked against `80ab019ae96fa4b01adfa28ecd7622ce59b73b44` on 30 Octo
 - Before Ready: Discussion contains sol's attended probe evidence, an agreed route, concrete remaining steps and owner approval. No setter or probe is authorised by this planning record alone.
 - `bats tests/rig-default-applications.bats </dev/null` and `bats tests/ </dev/null` pass with dynamic success/rejection, identifier agreement, recovery, declared-type/scheme regressions and existing confirmation outcomes. Workspace timeout coverage is required only if that route is selected.
 - Read-only macOS reflection tests prove symbol availability, not setter effectiveness. Fixtures prove shell and bridge contracts, not native acceptance of a dynamic type.
-- The full gate in [Develop Rig](../guides/developer/README.md#verify-the-repository), including assembly consistency, and `git diff --check` pass. Repository audit findings must be resolved or explicitly dispositioned before delivery is claimed verified.
+- The full gate in [Develop Rig](../../guides/developer/_index.md#verify-the-repository), including assembly consistency, and `git diff --check` pass. Repository audit findings must be resolved or explicitly dispositioned before delivery is claimed verified.
 - After release and separate authority, an attended sol carry succeeds and doctor no longer reports `default-application.toml` drifted. Terra's 23 October success is retained as evidence; repeat there only if separately required, not as an unresolved initial carry.
 
 ## Dependencies / blocks
@@ -90,7 +90,7 @@ The confirmation helper from [Handler read-back after confirmation](https://gith
 
 ### Decision Records
 
-None. The change stays inside [ADR-KI-TOOL-RIG-005](../decisions/ADR-KI-TOOL-RIG-005-provider-execution-contract.md)'s native-tool boundary: Launch Services or `NSWorkspace`, no `duti` and no runtime SDK.
+None. The change stays inside [ADR-KI-TOOL-RIG-005](../../decisions/ADR-KI-TOOL-RIG-005-provider-execution-contract.md)'s native-tool boundary: Launch Services or `NSWorkspace`, no `duti` and no runtime SDK.
 
 ### Specifications
 

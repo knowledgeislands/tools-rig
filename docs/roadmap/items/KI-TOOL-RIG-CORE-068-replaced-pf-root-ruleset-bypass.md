@@ -1,20 +1,20 @@
 ---
-id: KI-TOOL-RIG-CORE-068
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-068
+ki-area: CORE
 title: pf root ruleset bypass
-purpose: corrective
-theme: rig
-kind: deliver
-status: draft
-horizon: now
-priority: high
-size: m
-assignee: owner
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-10-19T22:14:04Z
-updated_at: 2026-11-26T03:00:00Z
+ki-purpose: corrective
+ki-theme: rig
+ki-kind: deliver
+ki-status: draft
+ki-horizon: now
+ki-priority: high
+ki-size: m
+ki-assignee: owner
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-10-19T22:14:04Z
+ki-updated-at: 2026-11-26T03:00:00Z
 ---
 
 # Doctor Reports a Firewall Bypassed by a Replaced pf Root Ruleset
@@ -45,7 +45,7 @@ Today Rig cannot see the bypass:
 - **In: keep loaded rules and reachability apart.** Child rules that match while root does not reach them are loaded, not protecting. The report says which one it has shown.
 - **In: specification alignment.** Add the reason to RIG-STATE-045. Correct KI-TOOL-RIG-CORE-047's Risks text and ADR-KI-TOOL-RIG-009's residual risk wherever they imply that apply detects this bypass. Add fixture coverage in `tests/rig-firewall.bats` with stubbed `pfctl` output for a `main/*` root.
 - **Decided later, from the attended check: re-assertion.** Whether Rig should restore its protection while a VPN owns root. Reloading an orphaned child cannot restore its missing parent call. Rewriting root's ruleset would compete with NordVPN as a root-rule writer, and could remove its kill-switch or leak-prevention rules. Re-assertion therefore needs its own design, a tested restore path under the connection-critical rule, and Kris's approval. A periodic `StartInterval` reload (FW-PERSIST's alternative) does not help, for the same reason.
-- **Out:** NordVPN settings and any change on `sol` or `terra`; editing `/etc/pf.conf`; writing root's main ruleset; reproducing the bypass by connecting a VPN as an automated test. [AGENTS.md](../../AGENTS.md) forbids live reproduction of a destructive defect, and this one is connection-critical.
+- **Out:** NordVPN settings and any change on `sol` or `terra`; editing `/etc/pf.conf`; writing root's main ruleset; reproducing the bypass by connecting a VPN as an automated test. [AGENTS.md](../../../AGENTS.md) forbids live reproduction of a destructive defect, and this one is connection-critical.
 
 ## Acceptance evidence
 
@@ -168,7 +168,7 @@ Grounded at `6e060d0` on 20 October 2026, from source only. No pf state was read
 - **The privileged reread** (`rig_firewall_loaded_rules_match`) runs only `sudo -n pfctl -a com.apple/LOCATOR -s rules` and compares the normalised output with the anchor file. Nothing reads root's ruleset.
 - **A present firewall is never reread.** `rig_sudo_guard` (`src/rig/28-sudo-session.bash`) counts a firewall as needing the grant only when its unprivileged observation is not `present`, and prints `no prompt needed` otherwise; `rig_firewall_apply` without the grant returns success for a present firewall. So on a Mac where both files and the daemon are correct, `rig apply --sudo` neither prompts nor rereads, even the child's rules. RIG-ORCH-043 and the user guide's "a correct firewall needs no grant and no prompt" specify that. ADR-KI-TOOL-RIG-009's "`apply --sudo` rereads the loaded rules on every run", the guide's "`apply --sudo` checks them on every run" and KI-TOOL-RIG-CORE-047's Risks contradict it. The reread runs only after a repair, as on `sol`'s attended apply, whose anchor was missing.
 - **Fixtures.** The `pfctl` stub in `tests/rig-firewall.bats` answers `-n -f`, `-E -a … -f`, `-a … -s rules` and `-a … -F all`, and fails anything else with 99. The sudo stub passes `pfctl` and `launchctl` through. Every test asserts that no log names `/etc/pf.conf`, `socketfilterfw`, `pfctl -d` or `-X`.
-- **Specifications.** RIG-ORCH-023 fixes the adapter's mutation order and its child-only reread; RIG-STATE-045 owns unprivileged evidence and its reasons; RIG-ORCH-043 owns when the grant is taken. `man/rig.1` and [Add resources](../guides/user/operational-resources.md) describe the same behaviour.
+- **Specifications.** RIG-ORCH-023 fixes the adapter's mutation order and its child-only reread; RIG-STATE-045 owns unprivileged evidence and its reasons; RIG-ORCH-043 owns when the grant is taken. `man/rig.1` and [Add resources](../../guides/user/operational-resources.md) describe the same behaviour.
 
 ## Steps
 
@@ -194,7 +194,7 @@ Nothing under `/etc`, `/Library` or any live Mac. `package.json`, `bun.lock`, `.
 ## Verify
 
 - `bats tests/rig-firewall.bats tests/rig-sudo-session.bats </dev/null` passes, including every new case in step 5.
-- The complete gate in [Develop Rig](../guides/developer/README.md#verify-the-repository) passes, including `scripts/assemble-rig --check`, `bats tests/ </dev/null`, the shell gate, `mandoc -T lint man/rig.1`, `ki repo audit --repo .` and `git diff --check`.
+- The complete gate in [Develop Rig](../../guides/developer/_index.md#verify-the-repository) passes, including `scripts/assemble-rig --check`, `bats tests/ </dev/null`, the shell gate, `mandoc -T lint man/rig.1`, `ki repo audit --repo .` and `git diff --check`.
 - A hostile isolation run, with `XDG_STATE_HOME` and `XDG_CONFIG_HOME` pointed at outside directories, passes and leaves them empty.
 - No test log names `/etc/pf.conf`, `socketfilterfw`, `pfctl -d`, `-X`, or a `pfctl -f` or `-F` without `-a`.
 - Live acceptance is the attended check's evidence, already recorded at the gate. A later attended `rig apply --sudo` on `terra` while NordVPN is connected would show the new reason live, but it needs its own approval and is not required here.
@@ -217,7 +217,7 @@ ADR-KI-TOOL-RIG-009 is `proposed`, so it is corrected in place. Its Decision sta
 
 ### Guides
 
-[Add resources](../guides/user/operational-resources.md)'s macOS firewall section: correct "A correct firewall needs no grant and no prompt" and "`apply --sudo` checks them on every run", explain `anchor-not-reached`, and say that a VPN client replacing pf's ruleset bypasses the firewall, which Rig reports but does not repair. The operational advice for NordVPN itself belongs in the chezmoi guide, not here.
+[Add resources](../../guides/user/operational-resources.md)'s macOS firewall section: correct "A correct firewall needs no grant and no prompt" and "`apply --sudo` checks them on every run", explain `anchor-not-reached`, and say that a VPN client replacing pf's ruleset bypasses the firewall, which Rig reports but does not repair. The operational advice for NordVPN itself belongs in the chezmoi guide, not here.
 
 ### Roadmap
 

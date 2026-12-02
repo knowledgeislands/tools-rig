@@ -1,21 +1,21 @@
 ---
-id: KI-TOOL-RIG-CORE-079
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-079
+ki-area: CORE
 title: Handler wait follow-up
-purpose: corrective
-theme: rig
-component: orchestration
-kind: deliver
-status: ready
-horizon: next
-priority: medium
-size: s
-assignee: repo/tools-rig
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-22T11:30:00Z
-updated_at: 2026-11-22T11:30:00Z
+ki-purpose: corrective
+ki-theme: rig
+ki-component: orchestration
+ki-kind: deliver
+ki-status: ready
+ki-horizon: next
+ki-priority: medium
+ki-size: s
+ki-assignee: repo/tools-rig
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-22T11:30:00Z
+ki-updated-at: 2026-11-22T11:30:00Z
 ---
 
 # KI-TOOL-RIG-CORE-079: Handler Wait Follow-up

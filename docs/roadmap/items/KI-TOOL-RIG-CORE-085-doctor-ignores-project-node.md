@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-RIG-CORE-085
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-085
+ki-area: CORE
 title: Doctor ignores project Node
-priority: medium
-size: s
-assignee: owner
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-24T12:02:30Z
-updated_at: 2026-11-24T12:02:30Z
+ki-priority: medium
+ki-size: s
+ki-assignee: owner
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-24T12:02:30Z
+ki-updated-at: 2026-11-24T12:02:30Z
 ---
 
 # KI-TOOL-RIG-CORE-085: Doctor ignores project Node

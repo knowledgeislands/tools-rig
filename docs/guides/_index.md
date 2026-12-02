@@ -4,7 +4,7 @@ These guides help people adopt, operate, develop, and release Rig. They explain 
 
 ## Use Rig
 
-Start with the [user-guide journey](user/README.md). It begins with a small catalogue and moves gradually into profiles, machine resources, skills, extensions, and public export.
+Start with the [user-guide journey](user/_index.md). It begins with a small catalogue and moves gradually into profiles, machine resources, skills, extensions, and public export.
 
 1. [Get started](user/getting-started.md) — install Rig, create a small configuration, inspect it, check the machine, and preview an application.
 2. [Choose a command](user/commands.md) — understand which commands only read, which observe native state, and which can make changes.
@@ -21,7 +21,7 @@ For exhaustive syntax and provider matrices, use `man rig`. The guides focus on 
 
 ## Develop Rig
 
-- [Develop Rig](developer/README.md) — preserve the portable product boundary and run the repository verification gate.
+- [Develop Rig](developer/_index.md) — preserve the portable product boundary and run the repository verification gate.
 - [Understand Rig's architecture](developer/architecture.md) — explore the source-backed diagram of intent, observation, and native execution.
 - [Definition of done](developer/definition-of-done.md) — align affected public surfaces and prepare an evidence-backed review.
 - [Release Rig](developer/releasing.md) — verify a release candidate, publish only with explicit authority, and complete downstream distribution.

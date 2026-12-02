@@ -1,20 +1,20 @@
 ---
-id: KI-TOOL-RIG-CORE-088
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-088
+ki-area: CORE
 title: Pin skill versions
-kind: deliver
-purpose: capability
-component: orchestration
-priority: medium
-size: m
-assignee: owner
-horizon: now
-status: awaiting-review
-blocks: []
-blocked_by: []
-baseline_ref: 4e97b4b66bf49a34055201b581e8a5584ad3e275
-created_at: 2026-12-02T06:30:00Z
-updated_at: 2026-12-02T07:45:25Z
+ki-kind: deliver
+ki-purpose: capability
+ki-component: orchestration
+ki-priority: medium
+ki-size: m
+ki-assignee: owner
+ki-horizon: now
+ki-status: awaiting-review
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: 4e97b4b66bf49a34055201b581e8a5584ad3e275
+ki-created-at: 2026-12-02T06:30:00Z
+ki-updated-at: 2026-12-02T07:45:25Z
 ---
 
 # KI-TOOL-RIG-CORE-088: Pin skill versions
@@ -29,9 +29,9 @@ On `sol`, Archify was declared for a time with `source = "tt-a1i/archify@v3.2.0"
 
 How Rig handles skills today, at source revision `7024356`:
 
-- Declaration and validation: `rig_validate_skill` (`src/rig/10-configuration.bash:2048`) requires `name`, `purpose`, `rationale`, `authority`, `source` and `trust`, with optional `source-skill`; the accepted skill fields are listed at `src/rig/10-configuration.bash:277-278`, `:317` and `:406-407` ([RIG-CONF-024](../specs/configuration.md#rig-conf-024--user-level-skill-declarations)).
-- Observation: `rig_skills_cli_load_inventory` (`src/rig/22-observation.bash:559`) reads `skills list --global --json`, and the `skills-cli` branch compares `observed_source` with the declared `source` exactly (`src/rig/22-observation.bash:682`) ([RIG-STATE-027](../specs/state.md#rig-state-027--user-level-skill-expected-versus-observed-state)).
-- Install and upgrade: the skill lifecycle path in `src/rig/40-publication-lifecycle.bash:490-497` and the authority lifecycle in [RIG-ORCH-032](../specs/orchestration.md#rig-orch-032--user-level-skill-authority-lifecycle).
+- Declaration and validation: `rig_validate_skill` (`src/rig/10-configuration.bash:2048`) requires `name`, `purpose`, `rationale`, `authority`, `source` and `trust`, with optional `source-skill`; the accepted skill fields are listed at `src/rig/10-configuration.bash:277-278`, `:317` and `:406-407` ([RIG-CONF-024](../../specs/configuration.md#rig-conf-024--user-level-skill-declarations)).
+- Observation: `rig_skills_cli_load_inventory` (`src/rig/22-observation.bash:559`) reads `skills list --global --json`, and the `skills-cli` branch compares `observed_source` with the declared `source` exactly (`src/rig/22-observation.bash:682`) ([RIG-STATE-027](../../specs/state.md#rig-state-027--user-level-skill-expected-versus-observed-state)).
+- Install and upgrade: the skill lifecycle path in `src/rig/40-publication-lifecycle.bash:490-497` and the authority lifecycle in [RIG-ORCH-032](../../specs/orchestration.md#rig-orch-032--user-level-skill-authority-lifecycle).
 
 No skill needs pinning now: Archify stays on its latest version, declared as `source = "tt-a1i/archify"` in chezmoi's `dot_config/rig/conf.d/private_60-skills.toml`.
 
@@ -67,7 +67,7 @@ No skill needs pinning now: Archify stays on its latest version, declared as `so
 - [x] Give doctor the reinstall action for `version-mismatch`; add `Version:` to `rig show skill:ID`.
 - [x] Bats cases with the fake `skills` executable and a fixture lock: validation, pinned install argv, present-at-pin with no reinstall, mismatch, unpinned stray ref, each unverifiable reason, upgrade skip, show and doctor disclosure; keep the existing apply-history fixture passing.
 - [x] Update RIG-CONF-024, RIG-STATE-027, RIG-ORCH-032 and RIG-QUERY-008, the skills user guide, `man/rig.1` and the changelog; reassemble `bin/rig`.
-- [x] Run the complete gate in [Develop Rig](../guides/developer/README.md#verify-the-repository).
+- [x] Run the complete gate in [Develop Rig](../../guides/developer/_index.md#verify-the-repository).
 
 ## Files touched
 
@@ -78,7 +78,7 @@ No skill needs pinning now: Archify stays on its latest version, declared as `so
 
 ## Verify
 
-The complete gate in [Develop Rig](../guides/developer/README.md#verify-the-repository) passes: `ki repo audit --repo .`, ShellCheck, `bash -n`, `scripts/assemble-rig --check`, `scripts/benchmark-rig`, `scripts/smoke-native-providers`, `bats tests/ </dev/null`, `mandoc -T lint man/rig.1` and `git diff --check`. Acceptance criteria, each proved by an isolated Bats case:
+The complete gate in [Develop Rig](../../guides/developer/_index.md#verify-the-repository) passes: `ki repo audit --repo .`, ShellCheck, `bash -n`, `scripts/assemble-rig --check`, `scripts/benchmark-rig`, `scripts/smoke-native-providers`, `bats tests/ </dev/null`, `mandoc -T lint man/rig.1` and `git diff --check`. Acceptance criteria, each proved by an isolated Bats case:
 
 1. `version = "v3.2.0"`, `3.2`, `3.2.0-rc.1+build.5` or a full commit SHA on a `skills-cli` skill validates; on any other authority, as a branch name, short commit or other non-version value, or beside a `#`/`@` source it fails with a message naming the fix.
 2. Apply of a missing pinned skill invokes `add <source>#v3.2.0 --global --skill <name> ...`.
@@ -131,7 +131,7 @@ The approved boundary on branch `ferris/skill-version-pin`, from baseline `4e97b
 
 ### Verification
 
-Every command in [Develop Rig](../guides/developer/README.md#verify-the-repository), run in the worktree after the last edit:
+Every command in [Develop Rig](../../guides/developer/_index.md#verify-the-repository), run in the worktree after the last edit:
 
 - `ki repo audit --repo .`: PASS=16 WARN=2 FAIL=0; both warnings (`maturity`, `docs/_index.md`) and the roadmap's project-rollout warnings are pre-existing.
 - ShellCheck over `bin/rig`, `install.sh`, `src/rig/*.bash` and the scripts: clean. `bash -n` on each: clean. `scripts/assemble-rig --check`: clean.

@@ -2,7 +2,7 @@
 
 Rig is one standalone command-line tool. The runtime entry point is `bin/rig`; keep it compatible with Bash 3.2 and do not introduce a runtime dependency beyond Bash.
 
-Use `ki-repo-tools` for shared CLI and delivery policy, `ki-git` for commit and publication authority, and the authoring, guide and specification skills for their document contracts. [Develop Rig](docs/guides/developer/README.md) owns the complete local verification commands; the [definition of done](docs/guides/developer/definition-of-done.md) and [release guide](docs/guides/developer/releasing.md) add Rig-specific checks and procedures.
+Use `ki-repo-tools` for shared CLI and delivery policy, `ki-git` for commit and publication authority, and the authoring, guide and specification skills for their document contracts. [Develop Rig](docs/guides/developer/_index.md) owns the complete local verification commands; the [definition of done](docs/guides/developer/definition-of-done.md) and [release guide](docs/guides/developer/releasing.md) add Rig-specific checks and procedures.
 
 ## Product boundary
 
@@ -44,6 +44,6 @@ The helper also points the built-in macOS application inventory at an empty test
 
 ## Verification
 
-Run the complete local gate in [Develop Rig](docs/guides/developer/README.md#verify-the-repository) before committing; keep that guide as the single command list.
+Run the complete local gate in [Develop Rig](docs/guides/developer/_index.md#verify-the-repository) before committing; keep that guide as the single command list.
 
 Never reproduce a destructive Rig defect by applying against the live workstation, even with every sandbox variable set. Rig manages the machine you are working on, and an apply that escapes its sandbox by one unset variable unloads that machine's running services. A defect that retires, unloads, or deletes is reproduced by a test under `tests/`, or by a throwaway catalogue whose declarations name nothing the machine owns — never by running the failing scenario against the real estate to watch it fail. One such experiment left a leak path that was never isolated, so the sandbox was not proof.

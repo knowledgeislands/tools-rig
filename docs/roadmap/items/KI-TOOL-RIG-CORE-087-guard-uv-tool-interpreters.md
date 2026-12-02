@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-RIG-CORE-087
-area: CORE
+ki-id: KI-TOOL-RIG-CORE-087
+ki-area: CORE
 title: Guard uv tool interpreters
-priority: medium
-size: m
-assignee: owner
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-30T22:45:00Z
-updated_at: 2026-11-30T22:45:00Z
+ki-priority: medium
+ki-size: m
+ki-assignee: owner
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-30T22:45:00Z
+ki-updated-at: 2026-11-30T22:45:00Z
 ---
 
 # KI-TOOL-RIG-CORE-087: Guard uv tool interpreters
@@ -27,10 +27,10 @@ At capture, a second declared uv tool, `claude-swap`, is still broken the same w
 
 How Rig handles uv tools today, at source revision `598a01deabb8dc2d49424a488abf734c09b17890`:
 
-- Install is `uv tool install` plus any `install.arguments`, then the locator, with no interpreter or preference chosen by Rig (`src/rig/21-provider-state.bash:623-628`, `rig_append_arguments` at `:533-554`; [RIG-ORCH-017](../specs/orchestration.md#rig-orch-017--built-in-native-command-matrix)).
+- Install is `uv tool install` plus any `install.arguments`, then the locator, with no interpreter or preference chosen by Rig (`src/rig/21-provider-state.bash:623-628`, `rig_append_arguments` at `:533-554`; [RIG-ORCH-017](../../specs/orchestration.md#rig-orch-017--built-in-native-command-matrix)).
 - Observation runs `uv tool list` and matches the normalised distribution name at the start of a line (`src/rig/21-provider-state.bash:618-622`, `:739-748`, `:1127-1135`), so a tool whose environment is gone is indistinguishable from one never installed.
-- Upgrade is `uv tool upgrade NAME` (`src/rig/40-publication-lifecycle.bash:553-556`); [RIG-ORCH-024](../specs/orchestration.md#rig-orch-024--declaration-scoped-upgrades) forbids provider-wide maintenance, so Rig never runs a Homebrew cleanup that removes a formula it did not name.
-- Doctor's provider check is executable availability only (`rig_doctor_native_availability`, `src/rig/22-observation.bash:1658-1669`); tool health comes from the observation above ([RIG-STATE-013](../specs/state.md#rig-state-013--doctor-health-synthesis)).
+- Upgrade is `uv tool upgrade NAME` (`src/rig/40-publication-lifecycle.bash:553-556`); [RIG-ORCH-024](../../specs/orchestration.md#rig-orch-024--declaration-scoped-upgrades) forbids provider-wide maintenance, so Rig never runs a Homebrew cleanup that removes a formula it did not name.
+- Doctor's provider check is executable availability only (`rig_doctor_native_availability`, `src/rig/22-observation.bash:1658-1669`); tool health comes from the observation above ([RIG-STATE-013](../../specs/state.md#rig-state-013--doctor-health-synthesis)).
 
 ## Boundary
 

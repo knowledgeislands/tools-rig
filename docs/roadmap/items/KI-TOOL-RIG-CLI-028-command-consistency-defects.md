@@ -1,16 +1,16 @@
 ---
-id: KI-TOOL-RIG-CLI-028
-area: CLI
+ki-id: KI-TOOL-RIG-CLI-028
+ki-area: CLI
 title: Command consistency defects
-priority: medium
-size: m
-assignee: owner
-status: triage
-blocks: []
-blocked_by: []
-baseline_ref: null
-created_at: 2026-11-24T12:02:30Z
-updated_at: 2026-11-26T03:00:00Z
+ki-priority: medium
+ki-size: m
+ki-assignee: owner
+ki-status: triage
+ki-blocks: []
+ki-blocked-by: []
+ki-baseline-ref: null
+ki-created-at: 2026-11-24T12:02:30Z
+ki-updated-at: 2026-11-26T03:00:00Z
 ---
 
 # KI-TOOL-RIG-CLI-028: Command consistency defects

@@ -39,7 +39,7 @@ After an exact preview version is explicitly selected:
 - [ ] After version selection, update `RIG_VERSION` in `src/rig/00-runtime.bash`, assemble `bin/rig`, and confirm the assembly drift check and `rig --version` against the selected version.
 - [ ] Verify a disposable `./install.sh --link` installation includes working executable and manual links, then exercise the isolated release-installer fixture.
 - [ ] Run staged apply-prerequisite tests, bounded native-provider smoke, and an offline public export.
-- [ ] Run the complete verification gate in [Develop Rig](README.md), including public command-inventory alignment tests and rendered manual inspection.
+- [ ] Run the complete verification gate in [Develop Rig](_index.md), including public command-inventory alignment tests and rendered manual inspection.
 
 ## Publish the release
 

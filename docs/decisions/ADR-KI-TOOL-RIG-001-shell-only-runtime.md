@@ -1,11 +1,11 @@
 ---
-id: ADR-KI-TOOL-RIG-001
+ki-id: ADR-KI-TOOL-RIG-001
 title: Shell-only Runtime
 date: 2026-09-22
-status: current
-decision_type: architecture
-decision_type_url: https://knowledgeislands.info/specifications/decision-records/adr
-decision_depends_on: [PDR-KI-TOOL-RIG-001]
+ki-status: current
+ki-decision-type: architecture
+ki-decision-type-url: https://knowledgeislands.info/specifications/decision-records/adr
+ki-decision-depends-on: [PDR-KI-TOOL-RIG-001]
 ---
 
 # ADR-KI-TOOL-RIG-001: Shell-only Runtime
