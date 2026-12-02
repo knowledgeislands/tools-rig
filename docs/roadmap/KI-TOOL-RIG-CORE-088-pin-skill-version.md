@@ -9,12 +9,12 @@ priority: medium
 size: m
 assignee: owner
 horizon: now
-status: ready
+status: awaiting-review
 blocks: []
 blocked_by: []
-baseline_ref: null
+baseline_ref: 4e97b4b66bf49a34055201b581e8a5584ad3e275
 created_at: 2026-12-02T06:30:00Z
-updated_at: 2026-12-02T06:40:00Z
+updated_at: 2026-12-02T06:51:22Z
 ---
 
 # KI-TOOL-RIG-CORE-088: Pin skill versions
@@ -58,15 +58,15 @@ No skill needs pinning now: Archify stays on its latest version, declared as `so
 
 ## Steps
 
-- [ ] Accept `version` on `[skill.ID]` in the field-kind and TOML-type tables; validate it in `rig_validate_skill` (only with `skills-cli`; safe ref characters; no `..`), and refuse a `skills-cli` source with a `#` fragment or an `owner/repo@suffix`.
-- [ ] Add a bounded, read-only reader of the skills CLI global lock, using the CLI's path rule, cached once per run, yielding each entry's name and `ref` and a status for absent, oversize, malformed and unsupported locks.
-- [ ] Compare the lock's `ref` with the declared `version` in `rig_observe_skill` and report `verified-pin`, `version-mismatch` and `pin-unverifiable` as planned; flag a stray ref on an unpinned skill.
-- [ ] Install `<source>#<version>` in `rig_apply_skill` and skip the native call when the skill observes `present`.
-- [ ] Skip pinned skills in `rig upgrade` with `pinned:<version>`.
-- [ ] Give doctor the reinstall action for `version-mismatch`; add `Version:` to `rig show skill:ID`.
-- [ ] Bats cases with the fake `skills` executable and a fixture lock: validation, pinned install argv, present-at-pin with no reinstall, mismatch, unpinned stray ref, each unverifiable reason, upgrade skip, show and doctor disclosure; keep the existing apply-history fixture passing.
-- [ ] Update RIG-CONF-024, RIG-STATE-027, RIG-ORCH-032 and RIG-QUERY-008, the skills user guide, `man/rig.1` and the changelog; reassemble `bin/rig`.
-- [ ] Run the complete gate in [Develop Rig](../guides/developer/README.md#verify-the-repository).
+- [x] Accept `version` on `[skill.ID]` in the field-kind and TOML-type tables; validate it in `rig_validate_skill` (only with `skills-cli`; safe ref characters; no `..`), and refuse a `skills-cli` source with a `#` fragment or an `owner/repo@suffix`.
+- [x] Add a bounded, read-only reader of the skills CLI global lock, using the CLI's path rule, cached once per run, yielding each entry's name and `ref` and a status for absent, oversize, malformed and unsupported locks.
+- [x] Compare the lock's `ref` with the declared `version` in `rig_observe_skill` and report `verified-pin`, `version-mismatch` and `pin-unverifiable` as planned; flag a stray ref on an unpinned skill.
+- [x] Install `<source>#<version>` in `rig_apply_skill` and skip the native call when the skill observes `present`.
+- [x] Skip pinned skills in `rig upgrade` with `pinned:<version>`.
+- [x] Give doctor the reinstall action for `version-mismatch`; add `Version:` to `rig show skill:ID`.
+- [x] Bats cases with the fake `skills` executable and a fixture lock: validation, pinned install argv, present-at-pin with no reinstall, mismatch, unpinned stray ref, each unverifiable reason, upgrade skip, show and doctor disclosure; keep the existing apply-history fixture passing.
+- [x] Update RIG-CONF-024, RIG-STATE-027, RIG-ORCH-032 and RIG-QUERY-008, the skills user guide, `man/rig.1` and the changelog; reassemble `bin/rig`.
+- [x] Run the complete gate in [Develop Rig](../guides/developer/README.md#verify-the-repository).
 
 ## Files touched
 
@@ -111,6 +111,47 @@ RIG-CONF-024 gains the `version` field and source refusal; RIG-STATE-027 gains t
 ### Roadmap
 
 None: the live chezmoi declaration stays unpinned, and any later pin is Kris's change through chezmoi.
+
+## Review
+
+### Delivered
+
+The approved boundary on branch `ferris/skill-version-pin`, from baseline `4e97b4b66bf49a34055201b581e8a5584ad3e275` (the planning commit) to implementation commit `1655acc`: a `version` field on `skills-cli` skills, pinned install as `source#version`, the installed ref read from the Skills CLI global lock, the three pin findings, observe-first apply, the upgrade skip, the `Version:` disclosure, specifications, guide, manual page and changelog. Excluded as planned: the other authorities, any live skill on `sol` or `terra`, chezmoi, push and release.
+
+### Change Summary
+
+- `src/rig/10-configuration.bash`: `skill:version` accepted; `rig_valid_skill_version` and `rig_skills_cli_source_has_suffix` validate the ref and refuse `#ref` and `owner/repo@suffix` sources.
+- `src/rig/22-observation.bash`: `rig_skills_cli_lock_path` and `rig_skills_cli_load_lock` read the lock bounded and once per run (Bash 3.2, character-walking parser that reads only the `skills` map); `rig_observe_skill` reports `verified-pin`, `version-mismatch:installed=REF` and `pin-unverifiable:REASON`, and flags a ref left on an unpinned skill; doctor gives `version-mismatch` the action `reinstall-declared-version-with-rig-apply`.
+- `src/rig/23-application.bash`: apply observes a `skills-cli` skill first, returns without invoking anything when it is `present`, and appends `#version` to the source.
+- `src/rig/40-publication-lifecycle.bash`: upgrade reports a pinned skill `skipped` / `pinned:VERSION`.
+- `src/rig/30-commands.bash`: `rig show skill:ID` prints `Version:`.
+- `src/rig/00-runtime.bash`, `bin/rig` (reassembled), `tests/rig-skills.bats` (seven new cases), RIG-CONF-024, RIG-STATE-027, RIG-ORCH-032, RIG-QUERY-008, `docs/guides/user/skills.md`, `man/rig.1`, `CHANGELOG.md` (one Capabilities and one Changed bullet, following the file's consolidated Pre-1.0 baseline, which has no Unreleased section).
+- No deviation from the plan. `tests/rig-apply-history.bats` needed no change: its strict fixture answers the new `list` call with exit 99, the skill observes `unavailable`, and apply proceeds to `add` as the case expects.
+
+### Verification
+
+Every command in [Develop Rig](../guides/developer/README.md#verify-the-repository), run in the worktree after the last edit:
+
+- `ki repo audit --repo .`: PASS=16 WARN=2 FAIL=0; both warnings (`maturity`, `docs/_index.md`) and the roadmap's project-rollout warnings are pre-existing.
+- ShellCheck over `bin/rig`, `install.sh`, `src/rig/*.bash` and the scripts: clean. `bash -n` on each: clean. `scripts/assemble-rig --check`: clean.
+- `scripts/benchmark-rig`: within budget (show-item 2s, show 2s, show-all 1s, status 3s). `scripts/smoke-native-providers`: pass.
+- `bats tests/ </dev/null`: 658 of 658 pass, including the seven new cases covering acceptance criteria 1 to 8.
+- `mandoc -T lint man/rig.1` and `git diff --check`: clean.
+- The lock parser was also run read-only under `/bin/bash` 3.2.57 against a scratch copy of the real lock with a `ref` added and a decoy `ref` under `dismissed`: it returned `archify=v3.2.0`, `caveman=` and ignored the decoy, in under 0.1s.
+
+### Outstanding concerns
+
+- The installed-ref source is the Skills CLI's private lock layout (version 3, as written by skills 1.9.1). A future CLI that moves the lock or stops writing `ref` makes pinned skills `unavailable` (never wrongly `present`), and the reader would then need updating.
+- Observe-first apply changes behaviour for every `skills-cli` skill, not only pinned ones: an unpinned present skill is no longer re-added, and so no longer quietly advanced, by `rig apply`. This matches RIG-ORCH-032 ("only `rig upgrade` MAY advance"), but it is broader than the record's literal boundary and is for Kris to confirm at review.
+- The new source refusal makes a configuration with an `@`- or `#`-suffixed `skills-cli` source fail to load. Neither live machine has one today (Archify is declared without a suffix), but a release note should say so.
+
+### Post-change review
+
+The goal holds: a pinned skill installs at its ref, observes `present` at it, is not reinstalled by apply and is left alone by upgrade, and doctor and `show` disclose the pin. Scope stayed within the plan; the one broadening, observe-first apply for unpinned skills, was decided in planning and is named above. Regression risk is low and covered: unpinned observation is unchanged when the lock is absent, the existing skills, history and isolation suites pass, and the lock is read without invoking anything. Ready for acceptance subject to Kris's view on the two behaviour changes above.
+
+### Mini recap
+
+Delivered a `version` field for `skills-cli` skills with lock-based observation, observe-first apply and an upgrade skip, verified by the complete gate (658 Bats cases). Concerns: dependence on the Skills CLI lock layout, and the two deliberate behaviour changes awaiting Kris's confirmation. Learning to route, not promoted: `skills list --json` hides the ref, and the CLI's `owner/repo@X` form means a skill filter unless `X` looks like a version, which is worth a line in the `ki-repo-tools` or Rig developer notes if pins spread to other authorities.
 
 ## Discussion
 
