@@ -1,6 +1,6 @@
 # Expected and observed state — RIG-STATE
 
-This area of the [Rig Specifications](index.md) defines comparison and application beneath [PDR-KI-TOOL-RIG-001](../decisions/PDR-KI-TOOL-RIG-001-catalogue-led-working-setup.md), [ADR-KI-TOOL-RIG-005](../decisions/ADR-KI-TOOL-RIG-005-provider-execution-contract.md), and the execution boundary in [XDR-KI-TOOL-RIG-001](../decisions/XDR-KI-TOOL-RIG-001-executable-provider-boundary.md).
+This area of the [Rig Specifications](_index.md) defines comparison and application beneath [PDR-KI-TOOL-RIG-001](../decisions/PDR-KI-TOOL-RIG-001-catalogue-led-working-setup.md), [ADR-KI-TOOL-RIG-005](../decisions/ADR-KI-TOOL-RIG-005-provider-execution-contract.md), and the execution boundary in [XDR-KI-TOOL-RIG-001](../decisions/XDR-KI-TOOL-RIG-001-executable-provider-boundary.md).
 
 ## Observation
 

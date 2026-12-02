@@ -61,7 +61,7 @@ The [user-guide journey](docs/guides/user/_index.md) then introduces profiles, m
 - [User guides](docs/guides/user/_index.md) explain how to adopt and operate Rig.
 - [Developer guides](docs/guides/developer/_index.md) explain how to change and release Rig.
 - [Decision Records](docs/decisions/_index.md) explain durable architectural choices.
-- [Specifications](docs/specs/index.md) define accepted, testable behaviour.
+- [Specifications](docs/specs/_index.md) define accepted, testable behaviour.
 - [Roadmap](ROADMAP.md) identifies canonical forward work.
 
 ## Contributing
