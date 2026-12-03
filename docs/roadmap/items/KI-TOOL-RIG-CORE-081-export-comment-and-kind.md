@@ -5,12 +5,14 @@ title: Export comment and kind
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-RIG-CORE-084
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-11-26T03:00:00Z
+ki-updated-at: 2026-12-03T03:56:00Z
 ---
 
 # KI-TOOL-RIG-CORE-081: Export comment and kind
@@ -27,6 +29,10 @@ Kris chose this on 20 October 2026 for the Rig site's tool table (RIG-COMMENT-KI
 
 - **In:** the optional `comment` field on tool declarations and in publishing's allowed fields; the declared `kind`; exporting provider and install kind; the staged, versioned deprecation of `rationale`; specification and tests.
 - **Out:** the locator, which is never exported; the site's rendering; radar attributes, which KI-TOOL-RIG-CORE-084 owns.
+
+## Cancelled
+
+Merged into KI-TOOL-RIG-CORE-084, which now carries the `comment` and `kind` fields, the provider and install-method export and the staged deprecation of `rationale` in one versioned publication contract change. Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review.
 
 ## Discussion
 
