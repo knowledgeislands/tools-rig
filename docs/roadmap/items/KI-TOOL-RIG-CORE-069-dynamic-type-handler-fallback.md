@@ -6,7 +6,7 @@ ki-purpose: corrective
 ki-theme: rig
 ki-kind: deliver
 ki-status: draft
-ki-horizon: now
+ki-horizon: next
 ki-priority: medium
 ki-size: s
 ki-assignee: owner
@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-19T22:30:17Z
-ki-updated-at: 2026-11-14T03:05:00Z
+ki-updated-at: 2026-12-03T03:56:00Z
 ---
 
 # Set a Default Application for an Extension With No Declared Content Type
@@ -81,6 +81,8 @@ Planning rechecked against `80ab019ae96fa4b01adfa28ecd7622ce59b73b44` on 30 Octo
 - After release and separate authority, an attended sol carry succeeds and doctor no longer reports `default-application.toml` drifted. Terra's 23 October success is retained as evidence; repeat there only if separately required, not as an unresolved initial carry.
 
 ## Dependencies / blocks
+
+Update, 3 December 2026: terra's 13 November evidence has largely answered RIG-069-PROBE, because the -50 also happens there and the NSWorkspace route works, so this record may be plannable now without sol's probe. What follows is the position before that evidence.
 
 Ready is blocked solely on RIG-069-PROBE: there is no attended sol setter/read-back result that chooses a route or refutes the need for a fallback. Read-only source, interface reflection and terra's success cannot supply it. Kris must separately authorise and attend the probe, then approve the resulting concrete plan. This run changes no handler and leaves the record draft.
 
@@ -174,3 +176,5 @@ RIG-069-PROBE, from household-sol's offload of the [Mac Studio setup handover](/
 ### Terra, 13 November 2026
 
 Terra's housekeeper, from its HK-TERRA-4 level on 13 November 2026 (macOS 27.0.1, Rig `83bd2ae`), answers the first and third unproved points for `toml`. `rig apply --target default-application:toml` failed: `LSSetDefaultRoleHandlerForContentType` returned -50 for the extension, and the apply exited 1. Setting the handler through `NSWorkspace` `setDefaultApplicationAtURL:toOpenContentType:completionHandler:` worked, after which the same scoped `rig apply` reconciled and `rig doctor` reported no findings. So the -50 is not specific to sol, and the `NSWorkspace` route this record names as the candidate fallback works for a dynamic type on macOS 27.0.1. Sol has no handler drifted on 14 November, so it has nothing to probe now; a new or drifted extension handler on either Mac will hit the -50 until the fallback lands.
+
+Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review: moved from `now` to `next`. It is a draft, not ready to start, and `now` holds work in flight. Its Dependencies now note that terra's 13 November evidence may make it plannable.

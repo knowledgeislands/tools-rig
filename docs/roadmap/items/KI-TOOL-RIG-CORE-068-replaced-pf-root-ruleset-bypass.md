@@ -6,7 +6,7 @@ ki-purpose: corrective
 ki-theme: rig
 ki-kind: deliver
 ki-status: draft
-ki-horizon: now
+ki-horizon: next
 ki-priority: high
 ki-size: m
 ki-assignee: owner
@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-19T22:14:04Z
-ki-updated-at: 2026-12-03T02:53:00Z
+ki-updated-at: 2026-12-03T03:56:00Z
 ---
 
 # Doctor Reports a Firewall Bypassed by a Replaced pf Root Ruleset
@@ -248,3 +248,5 @@ Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was re
 Parked until Kris's attended NordVPN check on terra is scheduled. Three parts, in full on the record's [Queries](/Users/krisbrown/kis/ki/tools-rig/docs/roadmap/KI-TOOL-RIG-CORE-068-replaced-pf-root-ruleset-bypass.md#queries): PLAN068-VERIFY-GRANT, whether `apply --sudo` takes the grant to verify a present `macos-pf` firewall (a, high); PLAN068-UNPRIV, whether an unprivileged doctor keeps `present` with `kernel-rules-unverified` (a, medium); PLAN068-READY, approving the plan to Ready with implementation gated on the check (a, medium). The two medium parts are blind-reviewed before they go to Kris.
 
 Benefit: medium · Cascade: contained · Confidence: medium (blind review, then the attended check) · Waits on: the attended check being scheduled
+
+Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review: moved from `now` to `next`. It is a draft, not ready to start, and `now` holds work in flight. If its attended check is never scheduled, it leaves the roadmap instead.

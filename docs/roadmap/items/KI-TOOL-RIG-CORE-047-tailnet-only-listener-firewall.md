@@ -4,13 +4,17 @@ ki-area: CORE
 title: Tailnet-only listener firewall
 ki-theme: rig
 ki-kind: deliver
-ki-horizon: now
+ki-horizon: hold
+ki-hold:
+  reason: waiting-for
+  condition: sol's attended firewall pass with the narrowed addresses, and the NordVPN on and off checks, which wait on KI-TOOL-RIG-CORE-068
+  review: 2027-01-04
 ki-status: in-progress
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 39499cd6566b2fa02f9c66476eda53f052ccb351
 ki-created-at: 2026-10-13T22:48:41Z
-ki-updated-at: 2026-10-24T13:19:38Z
+ki-updated-at: 2026-12-03T03:56:00Z
 ---
 
 # KI-TOOL-RIG-CORE-047: Tailnet-Only Listener Firewall
@@ -376,3 +380,5 @@ The review packet also still withholds the attended NordVPN on/off checks and Ri
 Independent local verification: 602 of 602 Bats tests pass normally and again with hostile inherited XDG configuration and state directories; their planted sentinels remain unchanged. ShellCheck, Bash syntax, assembly drift, the benchmark, bounded native-provider version probes, mandoc and diff checks pass. The roadmap and authoring audits have warnings only; the complete audit still fails the hook criterion above. Source reviewed at `590872732dde2a77bc118c2938d68b35d16068eb`; neither the runtime nor the hooks changed during this review.
 
 FIREWALL-REAPPLY, from household-sol's offload of the [Mac Studio setup handover](/Users/krisbrown/kis/knowledge-islands/ki-principal/+/_WORK/ki.prj.mac-studio-setup/setup/handover.md) on 3 November 2026: sol's own attended narrowed-address re-apply is still owed. On 2 November sol's `rig doctor` reported `firewall.screen-sharing-tailnet` with `anchor-changed` and `listening-all-addresses`, and at 00:59 GMT on 3 November `drifted (anchor-changed)`. household-sol runs it with Kris at sol's console under the Sol pass notes above; terra's NordVPN check still waits on KI-TOOL-RIG-CORE-068's restore path.
+
+Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review: put on hold, waiting for the attended pass. The record had been in progress since 24 October with nothing it could do unattended, and the checker warns on an in-progress record untouched for more than 31 days. It is released by sol's attended firewall pass with the narrowed addresses, and the NordVPN on and off checks, which wait on KI-TOOL-RIG-CORE-068; review on 4 January 2027. Acceptance also needs the failing SHELL-HOOK audit criterion fixed, which refused the 20 October acceptance review.
