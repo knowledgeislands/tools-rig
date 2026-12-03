@@ -3,8 +3,8 @@ ki-id: KI-TOOL-RIG-CORE-068
 ki-area: CORE
 title: pf root ruleset bypass
 ki-purpose: corrective
-ki-theme: rig
 ki-kind: deliver
+ki-project: rig-hardening
 ki-status: draft
 ki-horizon: next
 ki-priority: high
@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-19T22:14:04Z
-ki-updated-at: 2026-12-03T03:56:00Z
+ki-updated-at: 2026-12-03T08:24:00Z
 ---
 
 # Doctor Reports a Firewall Bypassed by a Replaced pf Root Ruleset
@@ -250,3 +250,5 @@ Parked until Kris's attended NordVPN check on terra is scheduled. Three parts, i
 Benefit: medium · Cascade: contained · Confidence: medium (blind review, then the attended check) · Waits on: the attended check being scheduled
 
 Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review: moved from `now` to `next`. It is a draft, not ready to start, and `now` holds work in flight. If its attended check is never scheduled, it leaves the roadmap instead.
+
+Moved to next on Kris's word, 3 December 2026 (RIG-NEXT, REGROUP-BATCH, through Loreward).
