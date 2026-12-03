@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-19T22:14:04Z
-ki-updated-at: 2026-11-26T03:00:00Z
+ki-updated-at: 2026-12-03T02:53:00Z
 ---
 
 # Doctor Reports a Firewall Bypassed by a Replaced pf Root Ruleset
@@ -240,3 +240,11 @@ Planning raises these three. They are answered before the gate; none blocks the 
 - **One wildcard is a start.** Checking for root's `com.apple/*` call is an initial invariant, not a complete test of protection. Planning decides how far to go towards effective reachability before the evidence runs out.
 
 Adoption: Kris's OVERNIGHT decision of 20 October 2026 at 00:28 BST ([mac-studio-setup decisions log](/Users/krisbrown/workspaces/knowledge-islands/ki-principal/+/_WORK/ki.mac-studio-setup/decisions.md)) authorised acting on the [triage review](/Users/krisbrown/.local/state/ki/agents/mac-studio-setup/triage-review.report.md)'s high-confidence recommendations: adopted into Now, confidence high, for planning and evidence preparation only, because the child-rule check cannot establish root reachability and misleading protection evidence deserves early attention. Implementation waits for Kris's attended NordVPN check and a tested restore path under the connection-critical rule; no root-ruleset re-assertion, `pfctl` change or other live machine change is authorised.
+
+Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. It was parked there.
+
+**PLAN068: how does KI-TOOL-RIG-CORE-068 reach Ready? (parked)**
+
+Parked until Kris's attended NordVPN check on terra is scheduled. Three parts, in full on the record's [Queries](/Users/krisbrown/kis/ki/tools-rig/docs/roadmap/KI-TOOL-RIG-CORE-068-replaced-pf-root-ruleset-bypass.md#queries): PLAN068-VERIFY-GRANT, whether `apply --sudo` takes the grant to verify a present `macos-pf` firewall (a, high); PLAN068-UNPRIV, whether an unprivileged doctor keeps `present` with `kernel-rules-unverified` (a, medium); PLAN068-READY, approving the plan to Ready with implementation gated on the check (a, medium). The two medium parts are blind-reviewed before they go to Kris.
+
+Benefit: medium · Cascade: contained · Confidence: medium (blind review, then the attended check) · Waits on: the attended check being scheduled
