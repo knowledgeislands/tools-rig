@@ -3,8 +3,8 @@ ki-id: KI-TOOL-RIG-CORE-069
 ki-area: CORE
 title: Dynamic-type handler fallback
 ki-purpose: corrective
-ki-theme: rig
 ki-kind: deliver
+ki-project: rig-hardening
 ki-status: draft
 ki-horizon: next
 ki-priority: medium
@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-19T22:30:17Z
-ki-updated-at: 2026-12-03T03:56:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # Set a Default Application for an Extension With No Declared Content Type

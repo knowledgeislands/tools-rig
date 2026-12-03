@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-RIG-CLI-029
 ki-area: CLI
 title: Terminal status dashboard
+ki-project: rig-hardening
 ki-priority: low
 ki-size: m
 ki-assignee: owner
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-11-24T12:02:30Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-RIG-CLI-029: Terminal status dashboard

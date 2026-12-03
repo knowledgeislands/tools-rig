@@ -4,6 +4,7 @@ ki-area: CORE
 title: Pin skill versions
 ki-kind: deliver
 ki-purpose: capability
+ki-project: rig-hardening
 ki-component: orchestration
 ki-priority: medium
 ki-size: m
@@ -14,7 +15,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 4e97b4b66bf49a34055201b581e8a5584ad3e275
 ki-created-at: 2026-12-02T06:30:00Z
-ki-updated-at: 2026-12-02T07:45:25Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-RIG-CORE-088: Pin skill versions

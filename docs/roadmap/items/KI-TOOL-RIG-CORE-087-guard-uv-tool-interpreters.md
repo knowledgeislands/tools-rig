@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-RIG-CORE-087
 ki-area: CORE
 title: Guard uv tool interpreters
+ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-30T22:45:00Z
-ki-updated-at: 2026-11-30T22:45:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-RIG-CORE-087: Guard uv tool interpreters

@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-RIG-CORE-075
 ki-area: CORE
 title: Restart services after upgrade
+ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-30T02:30:00Z
-ki-updated-at: 2026-10-30T02:30:00Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-RIG-CORE-075: Restart services after upgrade

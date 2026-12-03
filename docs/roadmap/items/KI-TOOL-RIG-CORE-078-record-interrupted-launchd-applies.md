@@ -2,6 +2,7 @@
 ki-id: KI-TOOL-RIG-CORE-078
 ki-area: CORE
 title: Record interrupted launchd applies
+ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
@@ -10,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-18T04:19:19Z
-ki-updated-at: 2026-11-18T04:19:19Z
+ki-updated-at: 2026-12-03T07:19:08Z
 ---
 
 # KI-TOOL-RIG-CORE-078: Record interrupted launchd applies
