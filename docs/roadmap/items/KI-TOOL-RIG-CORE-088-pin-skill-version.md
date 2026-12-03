@@ -15,7 +15,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 4e97b4b66bf49a34055201b581e8a5584ad3e275
 ki-created-at: 2026-12-02T06:30:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-03T09:22:03Z
 ---
 
 # KI-TOOL-RIG-CORE-088: Pin skill versions
@@ -118,7 +118,7 @@ None: the live chezmoi declaration stays unpinned, and any later pin is Kris's c
 
 ### Delivered
 
-The approved boundary on branch `ferris/skill-version-pin`, from baseline `4e97b4b66bf49a34055201b581e8a5584ad3e275` (the planning commit) to implementation commit `1655acc`: a `version` field on `skills-cli` skills, pinned install as `source#version`, the installed ref read from the Skills CLI global lock, the three pin findings, observe-first apply, the upgrade skip, the `Version:` disclosure, specifications, guide, manual page and changelog. Excluded as planned: the other authorities, any live skill on `sol` or `terra`, chezmoi, push and release.
+The approved boundary on `main`, from baseline `4e97b4b66bf49a34055201b581e8a5584ad3e275` (the planning commit) to implementation commit `aacef62`, with the review follow-up in `211aa70` and Kris's source-suffix decision in `68a6841`, tagged `v0.9.0`. It is not released: the tag's CI fails at `ki repo audit` until a published `ki` release is pinned. It delivers a `version` field on `skills-cli` skills, pinned install as `source#version`, the installed ref read from the Skills CLI global lock, the three pin findings, observe-first apply, the upgrade skip, the `Version:` disclosure, specifications, guide, manual page and changelog. Excluded as planned: the other authorities, any live skill on `sol` or `terra`, chezmoi, push and release.
 
 ### Change Summary
 
@@ -145,9 +145,9 @@ Every command in [Develop Rig](../../guides/developer/_index.md#verify-the-repos
 
 - The installed-ref source is the Skills CLI's private lock layout (version 3, as written by skills 1.9.1). A future CLI that moves the lock or stops writing `ref` makes pinned skills `unavailable` (never wrongly `present`), and the reader would then need updating.
 - Observe-first apply changes behaviour for every `skills-cli` skill, not only pinned ones: an unpinned present skill is no longer re-added, and so no longer quietly advanced, by `rig apply`. This matches RIG-ORCH-032 ("only `rig upgrade` MAY advance"), but it is broader than the record's literal boundary and is for Kris to confirm at review.
-- Review follow-up, 2 December 2026: a blind review found that `version` accepted a branch, which would observe as `present` while the branch moved on and which `rig upgrade` would skip. Validation now accepts only the Skills CLI's own version shape or a full commit SHA, and the error names both forms. The lock was checked first for a way to tell a branch from a tag: it records `ref` as typed and the resolved `commit`, but no ref type, and a branch and a tag both resolve to one commit, so the lock cannot tell them apart without a network call; the shape rule was chosen. A tag named like a branch (`release-2026`) is now refused too; its commit SHA pins it instead.
+- Review follow-up, 2 December 2026: a blind review found that `version` accepted a branch, which would observe as `present` while the branch moved on and which `rig upgrade` would skip. Validation now accepts only the Skills CLI's own version shape or a full commit SHA, and the error names both forms. The lock was checked first for a way to tell a branch from a tag: it records `ref` as typed and the resolved `commit`, but no ref type, and a branch and a tag both resolve to one commit, so the lock cannot tell them apart without a network call; the shape rule was chosen. A tag named like a branch (`release-2026`) is now refused too; its commit SHA pins it instead. On `main` as `211aa70`.
 - Scheduled jobs: Rig's launchd plists carry only the declaration's `environment`. Kris's `scheduled-job.rig-update` sets `HOME` and `PATH` but not `XDG_STATE_HOME`, so in that job the Skills CLI and Rig both look for the lock under `~/.agents/`. The live log shows the effect today, unpinned: `skills update` prints "No installed skills found matching: archify" and Rig records the task `completed`. The fix belongs in chezmoi's declaration (proposed in the delivery report, not applied); the skills guide now says a job running `rig` or `skills` needs the shell's `XDG_STATE_HOME`. A Rig follow-up could treat that CLI message as a failed update rather than `completed`; it needs its own record if wanted.
-- Kris's decision, 2 December 2026, replaced the source refusal with parsing: a version-shaped `@` or `#` suffix now pins the skill, and only a non-version suffix, one disagreeing with `version`, or an `@` on a subpath source fails to load. Verified by the complete gate, a revised validation case and one new end-to-end Bats case on branch `ferris/skill-source-suffix`.
+- Kris's decision, 2 December 2026, replaced the source refusal with parsing: a version-shaped `@` or `#` suffix now pins the skill, and only a non-version suffix, one disagreeing with `version`, or an `@` on a subpath source fails to load. Verified by the complete gate, a revised validation case and one new end-to-end Bats case, on `main` as `68a6841`.
 
 ### Post-change review
 
