@@ -91,6 +91,7 @@ components = [
   "migration",
   "orchestration",
 ]
+project_required = true
 
 [skills.ki-work-roadmap.areas]
 CLI = "Command-line interface"
