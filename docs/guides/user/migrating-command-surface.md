@@ -4,7 +4,7 @@ Use this guide to review an existing Rig setup before changing configuration or 
 
 ## Move from v0.8.0 to v0.9.1
 
-The v0.9.1 candidate is unpublished. These notes describe its changes since v0.8.0. The `v0.9.0` tag holds the same changes but was never published as a release; v0.9.1 supersedes it. No command is removed, and this range introduces no mandatory configuration or persisted-state migration, but a `skills-cli` source that carries an unsupported suffix now fails validation.
+These notes describe v0.9.1's changes since v0.8.0; the sections below also cover older transitions. The `v0.9.0` tag holds the same changes but was never published as a release; v0.9.1 supersedes it. No command is removed, and this range introduces no mandatory configuration or persisted-state migration, but a `skills-cli` source that carries an unsupported suffix now fails validation.
 
 ### Review skills-cli sources
 
