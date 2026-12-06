@@ -243,9 +243,9 @@ Adoption: Kris's OVERNIGHT decision of 20 October 2026 at 00:28 BST ([mac-studio
 
 Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was regrouped for delivery on 3 December 2026; it waits on this record until the work is picked up, and it is the owner's to answer. It was parked there.
 
-**PLAN068: how does KI-TOOL-RIG-CORE-068 reach Ready? (parked)**
+**PLAN068: how does KI-TOOL-RIG-CORE-068 reach Ready?**
 
-Parked until Kris's attended NordVPN check on terra is scheduled. Three parts, in full on the record's [Queries](/Users/krisbrown/kis/ki/tools-rig/docs/roadmap/KI-TOOL-RIG-CORE-068-replaced-pf-root-ruleset-bypass.md#queries): PLAN068-VERIFY-GRANT, whether `apply --sudo` takes the grant to verify a present `macos-pf` firewall (a, high); PLAN068-UNPRIV, whether an unprivileged doctor keeps `present` with `kernel-rules-unverified` (a, medium); PLAN068-READY, approving the plan to Ready with implementation gated on the check (a, medium). The two medium parts are blind-reviewed before they go to Kris.
+This record stays in draft until Kris's attended NordVPN check on terra has run; approving it to Ready stays with Kris. Its three parts are open points here, answered before the gate and none blocking the check, in full under [Queries](#queries): PLAN068-VERIFY-GRANT, whether `apply --sudo` takes the grant to verify a present `macos-pf` firewall (a, high); PLAN068-UNPRIV, whether an unprivileged doctor keeps `present` with `kernel-rules-unverified` (a, medium); PLAN068-READY, approving the plan to Ready with implementation gated on the check (a, medium). The two medium parts are blind-reviewed before they go to Kris. Decided by Loreward, 6 December 2026, at Kris's request to clear the Outbox.
 
 Benefit: medium · Cascade: contained · Confidence: medium (blind review, then the attended check) · Waits on: the attended check being scheduled
 
