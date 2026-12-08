@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-RIG-CORE-090
 ki-area: CORE
-title: Report agent output left in Downloads
+title: Downloads agent output check
 ki-project: rig-hardening
 ki-priority: low
 ki-size: s
@@ -14,7 +14,7 @@ ki-created-at: 2026-12-06T12:00:00Z
 ki-updated-at: 2026-12-06T12:00:00Z
 ---
 
-# KI-TOOL-RIG-CORE-090: Report agent output left in Downloads
+# KI-TOOL-RIG-CORE-090: Downloads agent output check
 
 ## Goal
 
