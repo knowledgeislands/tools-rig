@@ -5,8 +5,8 @@ title: pf root ruleset bypass
 ki-purpose: corrective
 ki-kind: deliver
 ki-project: rig-hardening
-ki-status: draft
-ki-horizon: next
+ki-status: cancelled
+ki-resolution: obsolete
 ki-priority: high
 ki-size: m
 ki-assignee: owner
@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-19T22:14:04Z
-ki-updated-at: 2026-12-03T08:24:00Z
+ki-updated-at: 2026-12-10T00:25:00Z
 ---
 
 # Doctor Reports a Firewall Bypassed by a Replaced pf Root Ruleset
@@ -232,6 +232,10 @@ Planning raises these three. They are answered before the gate; none blocks the 
 - **PLAN068-VERIFY-GRANT.** Should an explicit `apply --sudo` take the grant to verify a present `macos-pf` firewall? Recommended a), confidence high: otherwise the attended apply never reaches the new root check on a correct-looking Mac, which is exactly where the bypass hides; plain `apply` stays promptless. b) keeps today's rule and adds the root check only after a repair.
 - **PLAN068-UNPRIV.** The Goal says doctor reports unknown, not healthy, without privilege. Should that change the observation from `present` to `unknown`? Recommended a), confidence medium: keep `present` with `kernel-rules-unverified` and make its meaning explicit, because `unknown` would make every firewall a permanent doctor finding on every Mac and drown the signal. b) report `unknown` with `kernel-rules-unverified`, and accept that permanent finding.
 - **PLAN068-READY.** Approve this plan to Ready, with implementation gated on the attended check? Recommended a), confidence medium: the detection plan stands whatever the check shows unless step 5 contradicts the template, which the gate catches. b) keep it in draft until the check has run.
+
+## Cancelled
+
+Cancelled on 10 December 2026 as obsolete. Kris has removed NordVPN from both rigs and wants every item that rests on it gone (Kris, 10 December 2026, in Hob Terra's chat). Hob Terra has cleared it from terra and from personal.rig.terra. The attended NordVPN check that gated this record will not happen, and nothing on either rig is now known to replace root's pf ruleset. One point here does not depend on NordVPN: `apply --sudo` does not reread a present firewall, which contradicts ADR-KI-TOOL-RIG-009 and the user guide. It moves to [KI-TOOL-RIG-CORE-047](KI-TOOL-RIG-CORE-047-tailnet-only-listener-firewall.md)'s Discussion. If a replaced root ruleset is ever seen again, a new record starts from that evidence.
 
 ## Discussion
 

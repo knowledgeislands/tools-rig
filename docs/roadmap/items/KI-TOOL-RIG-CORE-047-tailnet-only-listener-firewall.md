@@ -7,14 +7,14 @@ ki-kind: deliver
 ki-horizon: hold
 ki-hold:
   reason: waiting-for
-  condition: sol's attended firewall pass with the narrowed addresses, and the NordVPN on and off checks, which wait on KI-TOOL-RIG-CORE-068
+  condition: sol's attended firewall pass with the narrowed addresses
   review: 2027-01-04
 ki-status: in-progress
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 39499cd6566b2fa02f9c66476eda53f052ccb351
 ki-created-at: 2026-10-13T22:48:41Z
-ki-updated-at: 2026-12-03T03:56:00Z
+ki-updated-at: 2026-12-10T00:25:00Z
 ---
 
 # KI-TOOL-RIG-CORE-047: Tailnet-Only Listener Firewall
@@ -382,3 +382,5 @@ Independent local verification: 602 of 602 Bats tests pass normally and again wi
 FIREWALL-REAPPLY, from household-sol's offload of the [Mac Studio setup handover](/Users/krisbrown/kis/knowledge-islands/ki-principal/+/_WORK/ki.prj.mac-studio-setup/setup/handover.md) on 3 November 2026: sol's own attended narrowed-address re-apply is still owed. On 2 November sol's `rig doctor` reported `firewall.screen-sharing-tailnet` with `anchor-changed` and `listening-all-addresses`, and at 00:59 GMT on 3 November `drifted (anchor-changed)`. household-sol runs it with Kris at sol's console under the Sol pass notes above; terra's NordVPN check still waits on KI-TOOL-RIG-CORE-068's restore path.
 
 Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review: put on hold, waiting for the attended pass. The record had been in progress since 24 October with nothing it could do unattended, and the checker warns on an in-progress record untouched for more than 31 days. It is released by sol's attended firewall pass with the narrowed addresses, and the NordVPN on and off checks, which wait on KI-TOOL-RIG-CORE-068; review on 4 January 2027. Acceptance also needs the failing SHELL-HOOK audit criterion fixed, which refused the 20 October acceptance review.
+
+10 December 2026: Kris has removed NordVPN from both rigs, so the NordVPN on and off checks are dropped from this record's hold, and [KI-TOOL-RIG-CORE-068](KI-TOOL-RIG-CORE-068-replaced-pf-root-ruleset-bypass.md) is cancelled as obsolete. The NordVPN follow-ups above stand as history only. One point carries over from that record. `apply --sudo` neither prompts for nor rereads a present firewall (`rig_sudo_guard` in `src/rig/28-sudo-session.bash`, and `rig_firewall_apply`). That matches RIG-ORCH-043 and the user guide's "a correct firewall needs no grant and no prompt", but contradicts ADR-KI-TOOL-RIG-009's "`apply --sudo` rereads loaded rules on every run" and this record's Risks. Settle which one holds before this record is accepted. The hold now waits only on sol's attended firewall pass, with its review on 4 January 2027.
