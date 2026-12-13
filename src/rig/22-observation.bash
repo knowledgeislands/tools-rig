@@ -1725,6 +1725,125 @@ rig_resource_launch_blocker() {
   return 1
 }
 
+rig_stat_command() {
+  rig_native_command stat "${RIG_STAT_COMMAND:-}"
+}
+
+# Epoch seconds at which the installed form of TOOL last changed, in RIG_VALUE.
+# Only an installed Homebrew formula is observable: its newest keg directory is
+# created by every install, upgrade and reinstall. Any other kind, or an
+# unreadable keg, is unobservable and fails, so a caller never guesses.
+rig_tool_changed_epoch() {
+  local tool index binding provider adapter kind locator executable cellar keg stat_command mtime newest
+
+  tool=$1
+  index=0
+  binding=
+  while [ "$index" -lt "${#RIG_PLAN_TOOLS[@]}" ]; do
+    if [ "${RIG_PLAN_TOOLS[$index]}" = "$tool" ]; then
+      binding=${RIG_PLAN_BINDINGS[$index]}
+      provider=${RIG_PLAN_PROVIDERS[$index]}
+      break
+    fi
+    index=$((index + 1))
+  done
+  [ -n "$binding" ] || return 1
+  rig_provider_adapter "$provider" || return 1
+  adapter=$RIG_VALUE
+  [ "$adapter" = homebrew ] || return 1
+  rig_get_value "$binding" kind || return 1
+  kind=$RIG_VALUE
+  [ "$kind" = formula ] || return 1
+  rig_get_value "$binding" locator || return 1
+  locator=${RIG_VALUE##*/}
+  rig_lifecycle_executable "$provider" "$binding" || return 1
+  executable=$RIG_VALUE
+  rig_executable_available "$executable" || return 1
+  cellar=$("$executable" --cellar "$locator" </dev/null 2>/dev/null) || return 1
+  [ -n "$cellar" ] && [ -d "$cellar" ] || return 1
+  rig_stat_command || return 1
+  stat_command=$RIG_VALUE
+  newest=
+  for keg in "$cellar"/*; do
+    [ -d "$keg" ] || continue
+    mtime=$("$stat_command" -f %m "$keg" 2>/dev/null)
+    case "$mtime" in ''|*[!0-9]*) mtime=$("$stat_command" -c %Y "$keg" 2>/dev/null) ;; esac
+    case "$mtime" in ''|*[!0-9]*) continue ;; esac
+    if [ -z "$newest" ] || [ "$mtime" -gt "$newest" ]; then newest=$mtime; fi
+  done
+  [ -n "$newest" ] || return 1
+  RIG_VALUE=$newest
+}
+
+# Seconds a process has run, in RIG_VALUE, from ps etime ([[dd-]hh:]mm:ss).
+rig_process_age_seconds() {
+  local pid command etime days rest hours minutes seconds total
+
+  pid=$1
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  rig_ps_command || return 1
+  command=$RIG_VALUE
+  etime=$("$command" -o etime= -p "$pid" 2>/dev/null) || return 1
+  etime=${etime//[[:space:]]/}
+  days=0
+  case "$etime" in *-*) days=${etime%%-*}; etime=${etime#*-} ;; esac
+  hours=0
+  case "$etime" in
+    *:*:*) hours=${etime%%:*}; rest=${etime#*:}; minutes=${rest%%:*}; seconds=${rest#*:} ;;
+    *:*) minutes=${etime%%:*}; seconds=${etime#*:} ;;
+    *) return 1 ;;
+  esac
+  case "$days$hours$minutes$seconds" in ''|*[!0-9]*) return 1 ;; esac
+  total=$((10#$days * 24 + 10#$hours))
+  total=$((total * 60 + 10#$minutes))
+  RIG_VALUE=$((total * 60 + 10#$seconds))
+}
+
+# A selected service that declares a subject tool, wants to run, is a launchd
+# job and is running now: sets RIG_SERVICE_TOOL and RIG_SERVICE_PID. Read-only.
+rig_service_restartable() {
+  local section_name provider label
+
+  section_name=$1
+  RIG_SERVICE_TOOL=
+  RIG_SERVICE_PID=
+  case "$section_name" in service.*) ;; *) return 1 ;; esac
+  rig_get_value "$section_name" subject || return 1
+  RIG_SERVICE_TOOL=$RIG_VALUE
+  rig_get_value "$section_name" desired-state || return 1
+  [ "$RIG_VALUE" = running ] || return 1
+  rig_get_value "$section_name" provider || return 1
+  provider=$RIG_VALUE
+  rig_provider_adapter "$provider" || return 1
+  [ "$RIG_VALUE" = launchd ] || return 1
+  rig_get_value "$section_name" locator || return 1
+  label=$RIG_VALUE
+  rig_launchd_load_state "$label" || return 1
+  [ "$RIG_LAUNCHD_LOAD_STATE" = loaded ] && [ -n "$RIG_LAUNCHD_PID" ] || return 1
+  RIG_SERVICE_PID=$RIG_LAUNCHD_PID
+}
+
+# A running service with a subject tool is stale when its process started before
+# that tool's installed form last changed (RIG-ORCH-048). Succeeds only for a
+# stale service and then sets RIG_SERVICE_STALE_TOOL; it fails, quietly, for
+# anything it cannot show to be stale. Read-only.
+rig_service_stale() {
+  local age changed now tool
+
+  RIG_SERVICE_STALE_TOOL=
+  rig_service_restartable "$1" || return 1
+  tool=$RIG_SERVICE_TOOL
+  rig_process_age_seconds "$RIG_SERVICE_PID" || return 1
+  age=$RIG_VALUE
+  rig_tool_changed_epoch "$tool" || return 1
+  changed=$RIG_VALUE
+  now=$(date +%s) || return 1
+  # ps and the keg directory both round to whole seconds; two seconds of slack
+  # keeps a restart made right after an upgrade from reading as stale.
+  [ "$age" -gt $((now - changed + 2)) ] || return 1
+  RIG_SERVICE_STALE_TOOL=$tool
+}
+
 # Homebrew builds with the Command Line Tools, so their absence, or a major version behind
 # macOS, fails every Homebrew item for one shared reason. Xcode.app selections are left alone.
 rig_doctor_command_line_tools() {
@@ -1945,6 +2064,9 @@ rig_command_doctor() {
             resource_findings="${resource_findings}  ${section_name}: unlaunchable (${RIG_VALUE}); owner=configuration; action=restore-launch-path"$'\n'
             # One item fails once, however many findings explain it.
             [ "$state" != present ] || findings=$((findings + 1))
+          elif [ "$state" = present ] && rig_service_stale "$section_name"; then
+            resource_findings="${resource_findings}  ${section_name}: stale (started-before-tool-change:${RIG_SERVICE_STALE_TOOL}); owner=provider; action=run-rig-upgrade"$'\n'
+            findings=$((findings + 1))
           fi
           ;;
       esac

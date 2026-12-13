@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-30T02:30:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-13T18:30:00Z
 ---
 
 # KI-TOOL-RIG-CORE-075: Restart services after upgrade
@@ -33,6 +33,15 @@ The consumer side is in the dotfiles repository: PERSONAL-DOTFILES-UE-101 declar
 - **In:** after a successful upgrade task, restart each selected service with desired state `running` whose `tool` names the upgraded tool, reporting each restart per task; a dry-run preview that lists them; a doctor finding for a running service whose process start time precedes its tool's last install or upgrade, where the provider can observe that time; specification, tests and guide.
 - **In, to decide in planning:** whether restart is the default or an opt-in per service, how scheduled jobs are treated (likely none, since each run starts fresh), and whether a service started by a third-party supervisor, such as Headroom's own launch agent today, is in reach.
 - **Out:** restarting services whose tool did not change, provider-wide maintenance, and any live restart on `sol` or `terra` during delivery.
+
+## Delivered in part
+
+On 13 December 2026 a stale mcporter daemon broke the calendar pull twice, so the Homebrew formula case shipped first as [RIG-ORCH-048](../../specs/orchestration.md#rig-orch-048--services-follow-their-tools-version):
+
+- **Declaration.** The service's subject `tool` is the opt-in; a service without one is never restarted. Restart is therefore the default for a linked running `launchd` service, and no new field was added.
+- **Staleness.** The process age from `launchctl print` and `ps` is compared with the newest keg directory under `brew --cellar FORMULA`. Only an installed Homebrew formula is observable; uv, npm, mise and cask tools are not yet, so their services are never judged stale.
+- **Repair.** `rig upgrade` restarts each stale service after its tasks, attended or unattended, through the graceful unload that `rig apply` uses and a bootstrap of the installed plist, and `rig doctor` reports `stale` with action `run-rig-upgrade` while staying read-only. Scheduled jobs are untouched.
+- **Open.** A service started by a third-party supervisor, an observer for uv-installed tools such as Headroom, and a restart of a service that is only stale because its tool changed between runs by something other than Homebrew.
 
 ## Dependencies / blocks
 

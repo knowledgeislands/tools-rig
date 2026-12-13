@@ -194,7 +194,7 @@ _Evidence:_ Operational command tests assert aggregate status independently from
 
 ### RIG-STATE-018 — Operational resource state
 
-`rig status` and `rig doctor` MUST observe every selected service and scheduled job through the built-in provider registry or an exact external observation operation and MUST NOT mutate it. Status MUST append deterministic resource identity, kind, provider, state, and detail rows. A non-present selected resource or stale receipt row MUST be unhealthy; stale rows MUST report retirement pending. Doctor MUST turn the same findings into actionable provider-owned diagnostics.
+`rig status` and `rig doctor` MUST observe every selected service and scheduled job through the built-in provider registry or an exact external observation operation and MUST NOT mutate it. Status MUST append deterministic resource identity, kind, provider, state, and detail rows. A non-present selected resource or stale receipt row MUST be unhealthy; stale rows MUST report retirement pending. Doctor MUST turn the same findings into actionable provider-owned diagnostics. Doctor MUST also report a running service whose process started before its subject tool last changed, as RIG-ORCH-048 defines.
 
 _Conformance:_ conforming
 

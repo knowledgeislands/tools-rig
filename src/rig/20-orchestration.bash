@@ -858,6 +858,41 @@ rig_launchd_apply_resource() {
   fi
 }
 
+# Restart a loaded launchd job gracefully so it runs what is now installed: the
+# unload sends the program SIGTERM and waits until the domain has let go of it,
+# and the bootstrap loads the plist already on disk. The job's own KeepAlive
+# policy is untouched. Succeeds only once the job runs under a new process.
+rig_launchd_restart() {
+  local label old_pid target command domain waited timeout
+
+  label=$1
+  rig_launchd_plist_path "$label" || return
+  target=$RIG_VALUE
+  [ -f "$target" ] || { RIG_OBSERVATION_DETAIL='plist-missing'; return 1; }
+  rig_launchd_load_state "$label" || return
+  old_pid=$RIG_LAUNCHD_PID
+  rig_launchd_unload "$label" || return
+  rig_launchd_command
+  command=$RIG_VALUE
+  rig_launchd_domain || return
+  domain=$RIG_VALUE
+  "$command" bootstrap "$domain" "$target" || { RIG_OBSERVATION_DETAIL=bootstrap-failed; return 1; }
+  waited=0
+  timeout=${RIG_LAUNCHD_RESTART_TIMEOUT:-30}
+  while :; do
+    rig_launchd_load_state "$label" || return
+    if [ "$RIG_LAUNCHD_LOAD_STATE" = loaded ] && [ -n "$RIG_LAUNCHD_PID" ] &&
+      [ "$RIG_LAUNCHD_PID" != "$old_pid" ]; then
+      return 0
+    fi
+    [ "$waited" -lt "$timeout" ] || break
+    sleep 1
+    waited=$((waited + 1))
+  done
+  RIG_OBSERVATION_DETAIL=not-running-after-restart
+  return 1
+}
+
 rig_launchd_retire_resource() {
   local label target
 

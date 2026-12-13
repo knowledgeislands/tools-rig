@@ -76,6 +76,8 @@ Apply does not remove unknown software or silently perform provider housekeeping
 
 `rig upgrade` advances selected software and skills through supported native providers. It does not execute a Brewfile or upgrade an undeclared package list. Native dependency resolution still belongs to the package manager.
 
+A running `launchd` service that names a tool through its subject `tool` is restarted after an upgrade when that tool is an installed Homebrew formula newer than the service's process, so a daemon never keeps running an older version than the one installed. `rig doctor` reports the same condition as a `stale` resource finding with action `run-rig-upgrade`, and stays read-only; the next `rig upgrade`, including the unattended one, repairs it. Declare the link with `tool = "NAME"` in the service table.
+
 Preview with `--dry-run`. Unavailable managers and independent failures are reported per target rather than hiding the rest of the run. `--unattended` supplies EOF on provider stdin, sets Homebrew's noninteractive flag and records the outcome in `last-upgrade`; selected App Store upgrades are excluded before invocation. It cannot prevent native terminal or graphical authentication. See [Upgrade without watching](unattended-updates.md).
 
 Run cache cleanup, service restarts, logs and other imperative operations with the owning native tool. Rig has no generic `run` or catch-all `maintain` command.

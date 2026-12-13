@@ -582,7 +582,21 @@ closed. Outdated Homebrew formulae and casks that no declaration names, and
 self-updating casks that
 .B brew outdated \-\-greedy\-auto\-updates
 lists, are upgraded under the same rules, with no cleanup. A uv tool whose
-interpreter has gone is reinstalled from its declaration. Every non-dry run
+interpreter has gone is reinstalled from its declaration. A running launchd
+service whose subject
+.B tool
+is an installed Homebrew formula that changed after the service's process
+started is restarted once the tasks finish, through a graceful unload and load
+of its installed plist, and reported as a
+.B service.ID
+row with
+.BR restart\-after:TOOL ;
+.B rig doctor
+reports such a service as
+.B stale
+with action
+.BR run\-rig\-upgrade .
+Every non-dry run
 rewrites
 .I last-upgrade.json
 described under

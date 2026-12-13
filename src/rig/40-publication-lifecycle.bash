@@ -969,12 +969,58 @@ rig_write_last_upgrade_json() {
   return 0
 }
 
+# After an upgrade, restart each selected running launchd service whose subject
+# tool is newer than its process (RIG-ORCH-048). A dry run lists the services
+# that are stale now or whose tool has a planned upgrade. Prints one row each
+# and counts them in RIG_RESTART_COMPLETED, RIG_RESTART_FAILED and
+# RIG_RESTART_PLANNED; RIG_RESTART_ROWS carries the rows for the unattended report.
+rig_lifecycle_restart_services() {
+  local dry_run touched index section_name tool label row
+
+  dry_run=$1
+  touched=$2
+  RIG_RESTART_COMPLETED=0
+  RIG_RESTART_FAILED=0
+  RIG_RESTART_PLANNED=0
+  RIG_RESTART_ROWS=
+  index=0
+  while [ "$index" -lt "${#RIG_RESOURCE_PLAN_SECTIONS[@]}" ]; do
+    section_name=${RIG_RESOURCE_PLAN_SECTIONS[$index]}
+    index=$((index + 1))
+    tool=
+    if rig_service_stale "$section_name"; then
+      tool=$RIG_SERVICE_STALE_TOOL
+    elif [ "$dry_run" -eq 1 ] && rig_service_restartable "$section_name"; then
+      case $'\n'"$touched" in *$'\n'"$RIG_SERVICE_TOOL"$'\n'*) tool=$RIG_SERVICE_TOOL ;; esac
+    fi
+    [ -n "$tool" ] || continue
+    if [ "$dry_run" -eq 1 ]; then
+      row=$(printf '%s\tlaunchd\tplanned\trestart-after:%s' "$section_name" "$tool")
+      RIG_RESTART_PLANNED=$((RIG_RESTART_PLANNED + 1))
+    else
+      rig_get_value "$section_name" locator || return 2
+      label=$RIG_VALUE
+      RIG_OBSERVATION_DETAIL=
+      if rig_launchd_restart "$label"; then
+        row=$(printf '%s\tlaunchd\tcompleted\trestart-after:%s' "$section_name" "$tool")
+        RIG_RESTART_COMPLETED=$((RIG_RESTART_COMPLETED + 1))
+      else
+        row=$(printf '%s\tlaunchd\tfailed\trestart-failed:%s' "$section_name" "${RIG_OBSERVATION_DETAIL:-launchctl}")
+        RIG_RESTART_FAILED=$((RIG_RESTART_FAILED + 1))
+      fi
+    fi
+    printf '%s\n' "$row"
+    RIG_RESTART_ROWS="${RIG_RESTART_ROWS}${row}"$'\n'
+  done
+}
+
 rig_run_lifecycle_tasks() {
   local action dry_run index label provider binding supported executable native_status progress_scope
   local planned completed failed unavailable skipped supported_total exit_code preflight_status
   local rows row outcome_result outcome_detail summary preflight_executable
   local waiting outdated_ready outdated_executable verdict adapter_kind kind_value locator_value
   local detail row_type ver_from ver_to extra_kind extra_name extra_from extra_to extra_reason declared extra_rows
+  local touched_tools
 
   action=$1
   dry_run=$2
@@ -987,6 +1033,7 @@ rig_run_lifecycle_tasks() {
   outdated_ready=0
   outdated_executable=
   RIG_UPGRADE_RECORDS=
+  touched_tools=$'\n'
   supported_total=0
   exit_code=0
   rig_progress_start "$action preflight" "${#RIG_LIFECYCLE_KEYS[@]}"
@@ -1136,6 +1183,7 @@ rig_run_lifecycle_tasks() {
       row=$(printf '%s\t%s\tplanned\t%s' "$label" "$provider" "$action")
       printf '%s\n' "$row"
       planned=$((planned + 1))
+      touched_tools="${touched_tools}${RIG_LIFECYCLE_TOOLS[$index]}"$'\n'
     else
       progress_scope=declaration
       rig_progress_begin "$provider:$label" "$progress_scope"
@@ -1223,6 +1271,14 @@ rig_run_lifecycle_tasks() {
         rig_record_upgrade_row "$row" "$extra_kind" "$extra_from" "$extra_to"
       done <<< "$extra_rows"
     done
+  fi
+  if [ "$action" = upgrade ]; then
+    rig_lifecycle_restart_services "$dry_run" "$touched_tools" || return
+    planned=$((planned + RIG_RESTART_PLANNED))
+    completed=$((completed + RIG_RESTART_COMPLETED))
+    failed=$((failed + RIG_RESTART_FAILED))
+    [ "$RIG_RESTART_FAILED" -eq 0 ] || exit_code=1
+    [ "$RIG_UNATTENDED" -eq 0 ] || rows="${rows}${RIG_RESTART_ROWS}"
   fi
   rig_progress_finish
   if [ "$action" = upgrade ]; then

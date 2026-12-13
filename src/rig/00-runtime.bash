@@ -321,7 +321,8 @@ rig_command_help() {
     printf '%s\n' 'Self-updating applications are upgraded only when Homebrew lists them outdated and they are not running; otherwise they are skipped.' \
       'Outdated Homebrew formulae and casks nobody declared are upgraded too (no cleanup). Every real run writes last-upgrade.json in the state directory.'
     printf '%s\n' 'Homebrew items that are not outdated are skipped as current; a cask whose app is open, or whose installer needs a person, waits and is never upgraded.' \
-      'A uv tool whose interpreter has gone is reinstalled from its declaration.'
+      'A uv tool whose interpreter has gone is reinstalled from its declaration.' \
+      'A running launchd service whose subject tool is newer than its process is restarted afterwards.'
     printf '%s\n' 'Unattended mode sets Homebrew NONINTERACTIVE=1; native failures keep their results.' \
       'It does not prevent terminal or graphical authentication or impose a time limit.'
   fi

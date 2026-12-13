@@ -321,7 +321,8 @@ rig_command_help() {
     printf '%s\n' 'Self-updating applications are upgraded only when Homebrew lists them outdated and they are not running; otherwise they are skipped.' \
       'Outdated Homebrew formulae and casks nobody declared are upgraded too (no cleanup). Every real run writes last-upgrade.json in the state directory.'
     printf '%s\n' 'Homebrew items that are not outdated are skipped as current; a cask whose app is open, or whose installer needs a person, waits and is never upgraded.' \
-      'A uv tool whose interpreter has gone is reinstalled from its declaration.'
+      'A uv tool whose interpreter has gone is reinstalled from its declaration.' \
+      'A running launchd service whose subject tool is newer than its process is restarted afterwards.'
     printf '%s\n' 'Unattended mode sets Homebrew NONINTERACTIVE=1; native failures keep their results.' \
       'It does not prevent terminal or graphical authentication or impose a time limit.'
   fi
@@ -5112,6 +5113,41 @@ rig_launchd_apply_resource() {
   fi
 }
 
+# Restart a loaded launchd job gracefully so it runs what is now installed: the
+# unload sends the program SIGTERM and waits until the domain has let go of it,
+# and the bootstrap loads the plist already on disk. The job's own KeepAlive
+# policy is untouched. Succeeds only once the job runs under a new process.
+rig_launchd_restart() {
+  local label old_pid target command domain waited timeout
+
+  label=$1
+  rig_launchd_plist_path "$label" || return
+  target=$RIG_VALUE
+  [ -f "$target" ] || { RIG_OBSERVATION_DETAIL='plist-missing'; return 1; }
+  rig_launchd_load_state "$label" || return
+  old_pid=$RIG_LAUNCHD_PID
+  rig_launchd_unload "$label" || return
+  rig_launchd_command
+  command=$RIG_VALUE
+  rig_launchd_domain || return
+  domain=$RIG_VALUE
+  "$command" bootstrap "$domain" "$target" || { RIG_OBSERVATION_DETAIL=bootstrap-failed; return 1; }
+  waited=0
+  timeout=${RIG_LAUNCHD_RESTART_TIMEOUT:-30}
+  while :; do
+    rig_launchd_load_state "$label" || return
+    if [ "$RIG_LAUNCHD_LOAD_STATE" = loaded ] && [ -n "$RIG_LAUNCHD_PID" ] &&
+      [ "$RIG_LAUNCHD_PID" != "$old_pid" ]; then
+      return 0
+    fi
+    [ "$waited" -lt "$timeout" ] || break
+    sleep 1
+    waited=$((waited + 1))
+  done
+  RIG_OBSERVATION_DETAIL=not-running-after-restart
+  return 1
+}
+
 rig_launchd_retire_resource() {
   local label target
 
@@ -9775,6 +9811,125 @@ rig_resource_launch_blocker() {
   return 1
 }
 
+rig_stat_command() {
+  rig_native_command stat "${RIG_STAT_COMMAND:-}"
+}
+
+# Epoch seconds at which the installed form of TOOL last changed, in RIG_VALUE.
+# Only an installed Homebrew formula is observable: its newest keg directory is
+# created by every install, upgrade and reinstall. Any other kind, or an
+# unreadable keg, is unobservable and fails, so a caller never guesses.
+rig_tool_changed_epoch() {
+  local tool index binding provider adapter kind locator executable cellar keg stat_command mtime newest
+
+  tool=$1
+  index=0
+  binding=
+  while [ "$index" -lt "${#RIG_PLAN_TOOLS[@]}" ]; do
+    if [ "${RIG_PLAN_TOOLS[$index]}" = "$tool" ]; then
+      binding=${RIG_PLAN_BINDINGS[$index]}
+      provider=${RIG_PLAN_PROVIDERS[$index]}
+      break
+    fi
+    index=$((index + 1))
+  done
+  [ -n "$binding" ] || return 1
+  rig_provider_adapter "$provider" || return 1
+  adapter=$RIG_VALUE
+  [ "$adapter" = homebrew ] || return 1
+  rig_get_value "$binding" kind || return 1
+  kind=$RIG_VALUE
+  [ "$kind" = formula ] || return 1
+  rig_get_value "$binding" locator || return 1
+  locator=${RIG_VALUE##*/}
+  rig_lifecycle_executable "$provider" "$binding" || return 1
+  executable=$RIG_VALUE
+  rig_executable_available "$executable" || return 1
+  cellar=$("$executable" --cellar "$locator" </dev/null 2>/dev/null) || return 1
+  [ -n "$cellar" ] && [ -d "$cellar" ] || return 1
+  rig_stat_command || return 1
+  stat_command=$RIG_VALUE
+  newest=
+  for keg in "$cellar"/*; do
+    [ -d "$keg" ] || continue
+    mtime=$("$stat_command" -f %m "$keg" 2>/dev/null)
+    case "$mtime" in ''|*[!0-9]*) mtime=$("$stat_command" -c %Y "$keg" 2>/dev/null) ;; esac
+    case "$mtime" in ''|*[!0-9]*) continue ;; esac
+    if [ -z "$newest" ] || [ "$mtime" -gt "$newest" ]; then newest=$mtime; fi
+  done
+  [ -n "$newest" ] || return 1
+  RIG_VALUE=$newest
+}
+
+# Seconds a process has run, in RIG_VALUE, from ps etime ([[dd-]hh:]mm:ss).
+rig_process_age_seconds() {
+  local pid command etime days rest hours minutes seconds total
+
+  pid=$1
+  case "$pid" in ''|*[!0-9]*) return 1 ;; esac
+  rig_ps_command || return 1
+  command=$RIG_VALUE
+  etime=$("$command" -o etime= -p "$pid" 2>/dev/null) || return 1
+  etime=${etime//[[:space:]]/}
+  days=0
+  case "$etime" in *-*) days=${etime%%-*}; etime=${etime#*-} ;; esac
+  hours=0
+  case "$etime" in
+    *:*:*) hours=${etime%%:*}; rest=${etime#*:}; minutes=${rest%%:*}; seconds=${rest#*:} ;;
+    *:*) minutes=${etime%%:*}; seconds=${etime#*:} ;;
+    *) return 1 ;;
+  esac
+  case "$days$hours$minutes$seconds" in ''|*[!0-9]*) return 1 ;; esac
+  total=$((10#$days * 24 + 10#$hours))
+  total=$((total * 60 + 10#$minutes))
+  RIG_VALUE=$((total * 60 + 10#$seconds))
+}
+
+# A selected service that declares a subject tool, wants to run, is a launchd
+# job and is running now: sets RIG_SERVICE_TOOL and RIG_SERVICE_PID. Read-only.
+rig_service_restartable() {
+  local section_name provider label
+
+  section_name=$1
+  RIG_SERVICE_TOOL=
+  RIG_SERVICE_PID=
+  case "$section_name" in service.*) ;; *) return 1 ;; esac
+  rig_get_value "$section_name" subject || return 1
+  RIG_SERVICE_TOOL=$RIG_VALUE
+  rig_get_value "$section_name" desired-state || return 1
+  [ "$RIG_VALUE" = running ] || return 1
+  rig_get_value "$section_name" provider || return 1
+  provider=$RIG_VALUE
+  rig_provider_adapter "$provider" || return 1
+  [ "$RIG_VALUE" = launchd ] || return 1
+  rig_get_value "$section_name" locator || return 1
+  label=$RIG_VALUE
+  rig_launchd_load_state "$label" || return 1
+  [ "$RIG_LAUNCHD_LOAD_STATE" = loaded ] && [ -n "$RIG_LAUNCHD_PID" ] || return 1
+  RIG_SERVICE_PID=$RIG_LAUNCHD_PID
+}
+
+# A running service with a subject tool is stale when its process started before
+# that tool's installed form last changed (RIG-ORCH-048). Succeeds only for a
+# stale service and then sets RIG_SERVICE_STALE_TOOL; it fails, quietly, for
+# anything it cannot show to be stale. Read-only.
+rig_service_stale() {
+  local age changed now tool
+
+  RIG_SERVICE_STALE_TOOL=
+  rig_service_restartable "$1" || return 1
+  tool=$RIG_SERVICE_TOOL
+  rig_process_age_seconds "$RIG_SERVICE_PID" || return 1
+  age=$RIG_VALUE
+  rig_tool_changed_epoch "$tool" || return 1
+  changed=$RIG_VALUE
+  now=$(date +%s) || return 1
+  # ps and the keg directory both round to whole seconds; two seconds of slack
+  # keeps a restart made right after an upgrade from reading as stale.
+  [ "$age" -gt $((now - changed + 2)) ] || return 1
+  RIG_SERVICE_STALE_TOOL=$tool
+}
+
 # Homebrew builds with the Command Line Tools, so their absence, or a major version behind
 # macOS, fails every Homebrew item for one shared reason. Xcode.app selections are left alone.
 rig_doctor_command_line_tools() {
@@ -9995,6 +10150,9 @@ rig_command_doctor() {
             resource_findings="${resource_findings}  ${section_name}: unlaunchable (${RIG_VALUE}); owner=configuration; action=restore-launch-path"$'\n'
             # One item fails once, however many findings explain it.
             [ "$state" != present ] || findings=$((findings + 1))
+          elif [ "$state" = present ] && rig_service_stale "$section_name"; then
+            resource_findings="${resource_findings}  ${section_name}: stale (started-before-tool-change:${RIG_SERVICE_STALE_TOOL}); owner=provider; action=run-rig-upgrade"$'\n'
+            findings=$((findings + 1))
           fi
           ;;
       esac
@@ -18215,12 +18373,58 @@ rig_write_last_upgrade_json() {
   return 0
 }
 
+# After an upgrade, restart each selected running launchd service whose subject
+# tool is newer than its process (RIG-ORCH-048). A dry run lists the services
+# that are stale now or whose tool has a planned upgrade. Prints one row each
+# and counts them in RIG_RESTART_COMPLETED, RIG_RESTART_FAILED and
+# RIG_RESTART_PLANNED; RIG_RESTART_ROWS carries the rows for the unattended report.
+rig_lifecycle_restart_services() {
+  local dry_run touched index section_name tool label row
+
+  dry_run=$1
+  touched=$2
+  RIG_RESTART_COMPLETED=0
+  RIG_RESTART_FAILED=0
+  RIG_RESTART_PLANNED=0
+  RIG_RESTART_ROWS=
+  index=0
+  while [ "$index" -lt "${#RIG_RESOURCE_PLAN_SECTIONS[@]}" ]; do
+    section_name=${RIG_RESOURCE_PLAN_SECTIONS[$index]}
+    index=$((index + 1))
+    tool=
+    if rig_service_stale "$section_name"; then
+      tool=$RIG_SERVICE_STALE_TOOL
+    elif [ "$dry_run" -eq 1 ] && rig_service_restartable "$section_name"; then
+      case $'\n'"$touched" in *$'\n'"$RIG_SERVICE_TOOL"$'\n'*) tool=$RIG_SERVICE_TOOL ;; esac
+    fi
+    [ -n "$tool" ] || continue
+    if [ "$dry_run" -eq 1 ]; then
+      row=$(printf '%s\tlaunchd\tplanned\trestart-after:%s' "$section_name" "$tool")
+      RIG_RESTART_PLANNED=$((RIG_RESTART_PLANNED + 1))
+    else
+      rig_get_value "$section_name" locator || return 2
+      label=$RIG_VALUE
+      RIG_OBSERVATION_DETAIL=
+      if rig_launchd_restart "$label"; then
+        row=$(printf '%s\tlaunchd\tcompleted\trestart-after:%s' "$section_name" "$tool")
+        RIG_RESTART_COMPLETED=$((RIG_RESTART_COMPLETED + 1))
+      else
+        row=$(printf '%s\tlaunchd\tfailed\trestart-failed:%s' "$section_name" "${RIG_OBSERVATION_DETAIL:-launchctl}")
+        RIG_RESTART_FAILED=$((RIG_RESTART_FAILED + 1))
+      fi
+    fi
+    printf '%s\n' "$row"
+    RIG_RESTART_ROWS="${RIG_RESTART_ROWS}${row}"$'\n'
+  done
+}
+
 rig_run_lifecycle_tasks() {
   local action dry_run index label provider binding supported executable native_status progress_scope
   local planned completed failed unavailable skipped supported_total exit_code preflight_status
   local rows row outcome_result outcome_detail summary preflight_executable
   local waiting outdated_ready outdated_executable verdict adapter_kind kind_value locator_value
   local detail row_type ver_from ver_to extra_kind extra_name extra_from extra_to extra_reason declared extra_rows
+  local touched_tools
 
   action=$1
   dry_run=$2
@@ -18233,6 +18437,7 @@ rig_run_lifecycle_tasks() {
   outdated_ready=0
   outdated_executable=
   RIG_UPGRADE_RECORDS=
+  touched_tools=$'\n'
   supported_total=0
   exit_code=0
   rig_progress_start "$action preflight" "${#RIG_LIFECYCLE_KEYS[@]}"
@@ -18382,6 +18587,7 @@ rig_run_lifecycle_tasks() {
       row=$(printf '%s\t%s\tplanned\t%s' "$label" "$provider" "$action")
       printf '%s\n' "$row"
       planned=$((planned + 1))
+      touched_tools="${touched_tools}${RIG_LIFECYCLE_TOOLS[$index]}"$'\n'
     else
       progress_scope=declaration
       rig_progress_begin "$provider:$label" "$progress_scope"
@@ -18469,6 +18675,14 @@ rig_run_lifecycle_tasks() {
         rig_record_upgrade_row "$row" "$extra_kind" "$extra_from" "$extra_to"
       done <<< "$extra_rows"
     done
+  fi
+  if [ "$action" = upgrade ]; then
+    rig_lifecycle_restart_services "$dry_run" "$touched_tools" || return
+    planned=$((planned + RIG_RESTART_PLANNED))
+    completed=$((completed + RIG_RESTART_COMPLETED))
+    failed=$((failed + RIG_RESTART_FAILED))
+    [ "$RIG_RESTART_FAILED" -eq 0 ] || exit_code=1
+    [ "$RIG_UNATTENDED" -eq 0 ] || rows="${rows}${RIG_RESTART_ROWS}"
   fi
   rig_progress_finish
   if [ "$action" = upgrade ]; then
