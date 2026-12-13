@@ -913,9 +913,27 @@ rig_json_nullable() {
 
 # The stable machine-readable result of the last real upgrade run, one file per
 # machine: ${state}/last-upgrade.json, rewritten after every run that is not a dry run.
+rig_build_upgrade_json() {
+  local sep item provider type rrow reason from to
+
+  sep=$'\037'
+  RIG_UPGRADE_COMPLETED_JSON=
+  RIG_UPGRADE_WAITING_JSON=
+  while IFS=$sep read -r item provider type rrow reason from to; do
+    [ -n "$item" ] || continue
+    if [ "$rrow" = completed ]; then
+      RIG_UPGRADE_COMPLETED_JSON="${RIG_UPGRADE_COMPLETED_JSON}${RIG_UPGRADE_COMPLETED_JSON:+,}"$'\n    {"item": '
+      RIG_UPGRADE_COMPLETED_JSON="${RIG_UPGRADE_COMPLETED_JSON}$(rig_json_nullable "$item"), \"provider\": $(rig_json_nullable "$provider"), \"type\": $(rig_json_nullable "$type"), \"from\": $(rig_json_nullable "$from"), \"to\": $(rig_json_nullable "$to")}"
+    else
+      rig_upgrade_wait_info "$item" "$type" "$reason"
+      RIG_UPGRADE_WAITING_JSON="${RIG_UPGRADE_WAITING_JSON}${RIG_UPGRADE_WAITING_JSON:+,}"$'\n    {"item": '
+      RIG_UPGRADE_WAITING_JSON="${RIG_UPGRADE_WAITING_JSON}$(rig_json_nullable "$item"), \"provider\": $(rig_json_nullable "$provider"), \"type\": $(rig_json_nullable "$type"), \"kind\": $(rig_json_nullable "$RIG_WAIT_KIND"), \"label\": $(rig_json_nullable "$RIG_WAIT_LABEL"), \"reason\": $(rig_json_nullable "$reason"), \"from\": $(rig_json_nullable "$from"), \"to\": $(rig_json_nullable "$to"), \"action\": $(rig_json_nullable "$RIG_WAIT_ACTION"), \"command\": $(rig_json_nullable "$RIG_WAIT_COMMAND")}"
+    fi
+  done <<< "$RIG_UPGRADE_RECORDS"
+}
+
 rig_write_last_upgrade_json() {
-  local status result counts state_home target staging observed host sep
-  local item provider type rrow reason from to
+  local status result counts state_home target staging observed host
   local completed_json waiting_json
 
   status=$1
@@ -933,20 +951,9 @@ rig_write_last_upgrade_json() {
   observed=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null) || observed=
   host=$(uname -n 2>/dev/null) || host=
   host=${host%%.*}
-  sep=$'\037'
-  completed_json=
-  waiting_json=
-  while IFS=$sep read -r item provider type rrow reason from to; do
-    [ -n "$item" ] || continue
-    if [ "$rrow" = completed ]; then
-      completed_json="${completed_json}${completed_json:+,}"$'\n    {"item": '
-      completed_json="${completed_json}$(rig_json_nullable "$item"), \"provider\": $(rig_json_nullable "$provider"), \"type\": $(rig_json_nullable "$type"), \"from\": $(rig_json_nullable "$from"), \"to\": $(rig_json_nullable "$to")}"
-    else
-      rig_upgrade_wait_info "$item" "$type" "$reason"
-      waiting_json="${waiting_json}${waiting_json:+,}"$'\n    {"item": '
-      waiting_json="${waiting_json}$(rig_json_nullable "$item"), \"provider\": $(rig_json_nullable "$provider"), \"type\": $(rig_json_nullable "$type"), \"kind\": $(rig_json_nullable "$RIG_WAIT_KIND"), \"label\": $(rig_json_nullable "$RIG_WAIT_LABEL"), \"reason\": $(rig_json_nullable "$reason"), \"from\": $(rig_json_nullable "$from"), \"to\": $(rig_json_nullable "$to"), \"action\": $(rig_json_nullable "$RIG_WAIT_ACTION"), \"command\": $(rig_json_nullable "$RIG_WAIT_COMMAND")}"
-    fi
-  done <<< "$RIG_UPGRADE_RECORDS"
+  rig_build_upgrade_json
+  completed_json=$RIG_UPGRADE_COMPLETED_JSON
+  waiting_json=$RIG_UPGRADE_WAITING_JSON
   staging=$state_home/.last-upgrade.json.$$
   {
     printf '{\n  "schema": 1,\n  "rig": %s,\n' "$(rig_json_nullable "$RIG_VERSION")"
@@ -1218,6 +1225,10 @@ rig_run_lifecycle_tasks() {
     done
   fi
   rig_progress_finish
+  if [ "$action" = upgrade ]; then
+    rig_build_upgrade_json
+    RIG_OUTCOME_UPGRADE="${RIG_UPGRADE_WAITING_JSON//$'\n    '/}"$'\035'"${RIG_UPGRADE_COMPLETED_JSON//$'\n    '/}"
+  fi
   summary="planned=$planned completed=$completed failed=$failed unavailable=$unavailable skipped=$skipped waiting=$waiting"
   printf 'Summary: %s\n' "$summary"
   if [ "$exit_code" -eq 0 ]; then

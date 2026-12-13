@@ -814,3 +814,18 @@ EOF
   grep -Fq '"kind": "interactive-app-store"' "$STATE_HOME/last-upgrade.json"
   grep -Fq '"command": "mas upgrade"' "$STATE_HOME/last-upgrade.json"
 }
+
+@test "upgrade JSON carries the same waiting and completed rows as the result file" {
+  start_open_app self-cask
+  write_brew_all_fixture '' $'self-cask (2.0) != 3.0\n' ''
+  run run_rig_macos upgrade --unattended --json </dev/null
+  kill "$OPEN_APP_PID"
+  wait "$OPEN_APP_PID" 2>/dev/null || true
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  [[ "$output" == *'"upgrade":{"waiting":[{"item": "self-cask"'* ]] || false
+  [[ "$output" == *'"kind": "open-app"'* ]] || false
+  [[ "$output" == *'"from": "2.0", "to": "3.0"'* ]] || false
+  [[ "$output" == *'"completed":['* ]] || false
+  grep -Fq '"from": "2.0", "to": "3.0"' "$STATE_HOME/last-upgrade.json"
+}

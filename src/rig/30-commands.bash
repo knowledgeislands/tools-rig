@@ -1238,6 +1238,10 @@ rig_mutation_json() {
     column_separator=,
   done <<< "$report"
   printf ']'
+  if [ "$command" = upgrade ] && [ -n "$RIG_OUTCOME_UPGRADE" ]; then
+    printf ',"upgrade":{"waiting":[%s],"completed":[%s]}' \
+      "${RIG_OUTCOME_UPGRADE%%$'\035'*}" "${RIG_OUTCOME_UPGRADE#*$'\035'}"
+  fi
   rig_json_field ',' report "$report"
   printf '}\n'
 }
@@ -1264,9 +1268,9 @@ rig_capture_report_context() {
       rig_progress_fail
     fi
     rig_progress_cleanup
-    printf '\036%s\037%s\037%s\037%s\n' \
+    printf '\036%s\037%s\037%s\037%s\037%s\n' \
       "$RIG_OUTCOME_RESULT" "$RIG_OUTCOME_DETAIL" \
-      "$RIG_RESOLVED_PROFILE" "$RIG_RESOLVED_PLATFORM"
+      "$RIG_RESOLVED_PROFILE" "$RIG_RESOLVED_PLATFORM" "$RIG_OUTCOME_UPGRADE"
     exit "$status"
   ); then
     status=0
@@ -1286,7 +1290,7 @@ rig_capture_report_context() {
   RIG_CAPTURED_REPORT=${RIG_CAPTURED_REPORT%$'\n'}
   RIG_CAPTURED_STATUS=$status
   IFS=$'\037' read -r RIG_OUTCOME_RESULT RIG_OUTCOME_DETAIL \
-    RIG_RESOLVED_PROFILE RIG_RESOLVED_PLATFORM <<< "$metadata"
+    RIG_RESOLVED_PROFILE RIG_RESOLVED_PLATFORM RIG_OUTCOME_UPGRADE <<< "$metadata"
   return "$status"
 }
 
