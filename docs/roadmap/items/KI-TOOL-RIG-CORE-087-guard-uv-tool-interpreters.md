@@ -49,3 +49,5 @@ Captured at Kris's request from Lupin (personal.summit), sent through Kitteth to
 
 
 _13 December 2026, Hob Terra (BREW-DAILY a):_ `rig upgrade` now reinstalls a declared uv tool whose interpreter has gone, with its declared arguments. The doctor finding and the managed-Python choice remain open.
+
+_13 December 2026, Hob Terra (BREW-DAILY a):_ Done on main. `rig doctor` reports a selected uv tool whose environment directory exists without its interpreter as `drifted (interpreter-missing)`, owner `uv`, action `reinstall-with-rig-apply`; `rig apply` and `rig upgrade` reinstall it. uv tools install with `--python-preference only-managed` by default; a declaration pins a version with `install.arguments = ["--python", "3.14"]` and opts out with its own `--python-preference`, `--managed-python` or `--no-managed-python`. The upgrade-time Homebrew Python guard stays out, as the managed default makes it redundant. Status left at triage for the owner to accept.

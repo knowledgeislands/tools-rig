@@ -258,13 +258,13 @@ adapter = "custom"
 executable = "$BATS_TEST_TMPDIR/seed"
 capabilities = ["observe", "apply"]
 EOF
-  rig_test_provider_response uv 'tool install sample' 0 -
+  rig_test_provider_response uv 'tool install --python-preference only-managed sample' 0 -
   run_rig apply --target a-consumer
   [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
   rig_test_report_contains "$output" $'z-manager\tseed\tcompleted' || false
   rig_test_report_contains "$output" $'a-consumer\tuv\tcompleted' || false
   [ -L "$MANAGER_EXE" ] || false
-  grep -Fqx 'uv|tool install sample' "$RIG_TEST_PROVIDER_LOG" || false
+  grep -Fqx 'uv|tool install --python-preference only-managed sample' "$RIG_TEST_PROVIDER_LOG" || false
 }
 
 @test "fixed matrix remains the deferral fallback without provides" {

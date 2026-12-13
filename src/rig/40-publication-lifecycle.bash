@@ -555,7 +555,7 @@ rig_execute_lifecycle_task() {
       normalized=$RIG_VALUE
       if rig_uv_tool_broken "$executable" "$normalized"; then
         RIG_INVOKE_ARGUMENTS=()
-        rig_append_arguments "$binding" || return 2
+        rig_append_uv_install_arguments "$binding" || return 2
         "$executable" tool install --reinstall "${RIG_INVOKE_ARGUMENTS[@]+"${RIG_INVOKE_ARGUMENTS[@]}"}" "$locator" 1>&2
       else
         "$executable" tool upgrade "$normalized" 1>&2
@@ -642,18 +642,6 @@ rig_homebrew_verdict() {
   else
     rig_homebrew_listed "$RIG_OUTDATED_FORMULAE" "$locator" || printf 'current'
   fi
-}
-
-# A uv tool whose Python was removed (Homebrew moved on) is reinstalled from its
-# declaration instead of upgraded (KI-TOOL-RIG-CORE-087).
-rig_uv_tool_broken() {
-  local executable name dir
-
-  executable=$1
-  name=$2
-  dir=$("$executable" tool dir </dev/null 2>/dev/null) || return 1
-  [ -n "$dir" ] && [ -d "$dir/$name" ] || return 1
-  [ ! -e "$dir/$name/bin/python" ]
 }
 
 rig_lifecycle_homebrew_row_verdict() {

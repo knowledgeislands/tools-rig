@@ -295,8 +295,8 @@ CONFIG
 
   [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
   grep -Fqx $'mise\tinstall uv' "$CALL_LOG" || false
-  grep -Fqx $'uv\ttool install ruff' "$CALL_LOG" || false
-  [ "$(grep -n $'^mise\tinstall uv$' "$CALL_LOG" | cut -d: -f1)" -lt "$(grep -n $'^uv\ttool install ruff$' "$CALL_LOG" | cut -d: -f1)" ] || false
+  grep -Fqx $'uv\ttool install --python-preference only-managed ruff' "$CALL_LOG" || false
+  [ "$(grep -n $'^mise\tinstall uv$' "$CALL_LOG" | cut -d: -f1)" -lt "$(grep -n $'^uv\ttool install --python-preference only-managed ruff$' "$CALL_LOG" | cut -d: -f1)" ] || false
   rig_test_report_contains "$output" $'uv\tmise\tcompleted\t-' || false
   rig_test_report_contains "$output" $'ruff\tuv\tcompleted\t-' || false
 }

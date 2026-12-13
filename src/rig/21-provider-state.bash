@@ -553,6 +553,37 @@ rig_append_arguments() {
   done
 }
 
+# A uv tool installs against a uv-managed Python by default, so a Homebrew
+# Python upgrade cannot strand its environment (KI-TOOL-RIG-CORE-087). A
+# declaration pins a version with install.arguments ["--python", "3.14"] and
+# opts out with its own --python-preference, --managed-python or
+# --no-managed-python argument.
+rig_append_uv_install_arguments() {
+  local binding argument
+
+  binding=$1
+  rig_append_arguments "$binding" || return
+  for argument in "${RIG_INVOKE_ARGUMENTS[@]+"${RIG_INVOKE_ARGUMENTS[@]}"}"; do
+    case "$argument" in
+      --python-preference|--python-preference=*|--managed-python|--no-managed-python) return 0 ;;
+    esac
+  done
+  RIG_INVOKE_ARGUMENTS[${#RIG_INVOKE_ARGUMENTS[@]}]=--python-preference
+  RIG_INVOKE_ARGUMENTS[${#RIG_INVOKE_ARGUMENTS[@]}]=only-managed
+}
+
+# A uv tool whose environment exists but whose interpreter is gone (Homebrew
+# moved on) is broken: uv tool list omits it, so it would read as missing.
+rig_uv_tool_broken() {
+  local executable name dir
+
+  executable=$1
+  name=$2
+  dir=$("$executable" tool dir </dev/null 2>/dev/null) || return 1
+  [ -n "$dir" ] && [ -d "$dir/$name" ] || return 1
+  [ ! -e "$dir/$name/bin/python" ]
+}
+
 rig_prepare_builtin_invocation() {
   local verb binding provider adapter kind locator observation_locator
 
@@ -623,7 +654,7 @@ rig_prepare_builtin_invocation() {
     uv:tool:apply)
       RIG_INVOKE_ARGUMENTS[${#RIG_INVOKE_ARGUMENTS[@]}]=tool
       RIG_INVOKE_ARGUMENTS[${#RIG_INVOKE_ARGUMENTS[@]}]=install
-      rig_append_arguments "$binding" || return
+      rig_append_uv_install_arguments "$binding" || return
       RIG_INVOKE_ARGUMENTS[${#RIG_INVOKE_ARGUMENTS[@]}]=$locator
       ;;
     mise:tool:observe)
@@ -1129,6 +1160,9 @@ rig_observe_provider() {
       observation_locator=$RIG_VALUE
       if rig_output_has_identity "$RIG_CAPTURED_OUTPUT" "$observation_locator"; then
         RIG_OBSERVATION=present
+      elif [ "$adapter" = uv ] && rig_uv_tool_broken "$executable" "$observation_locator"; then
+        RIG_OBSERVATION=drifted
+        RIG_OBSERVATION_DETAIL=interpreter-missing
       else
         RIG_OBSERVATION=missing
       fi
@@ -1578,6 +1612,14 @@ rig_apply_provider() {
   else
     rig_prepare_builtin_invocation apply "$binding" "$provider" || return 2
     executable=$RIG_EXECUTABLE
+    if [ "$adapter" = uv ]; then
+      # A tool whose interpreter has gone is reinstalled, not re-requested.
+      rig_get_value "$binding" locator || return 2
+      rig_normalize_provider_identity uv tool "$RIG_VALUE"
+      if rig_uv_tool_broken "$executable" "$RIG_VALUE"; then
+        RIG_INVOKE_ARGUMENTS=("${RIG_INVOKE_ARGUMENTS[@]:0:2}" --reinstall "${RIG_INVOKE_ARGUMENTS[@]:2}")
+      fi
+    fi
     "$executable" "${RIG_INVOKE_ARGUMENTS[@]}" 1>&2
   fi
   native_status=$?

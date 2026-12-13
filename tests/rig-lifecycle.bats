@@ -664,6 +664,6 @@ SCRIPT
   run run_rig upgrade
 
   [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
-  grep -Fqx $'uv\ttool install --reinstall ruff[format]' "$CALL_LOG"
+  grep -Fqx $'uv\ttool install --reinstall --python-preference only-managed ruff[format]' "$CALL_LOG"
   ! grep -Fq 'tool upgrade ruff' "$CALL_LOG" || false
 }

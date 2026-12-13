@@ -48,5 +48,55 @@ output_has_table_row() {
   run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_PLATFORM=macos \
     UV_LOG="$UV_LOG" "$RIG" apply
   [ "$status" -eq 0 ]
-  grep -F 'CALL <tool> <install> <headroom-ai[all]>' "$UV_LOG"
+  grep -Fx 'CALL <tool> <install> <--python-preference> <only-managed> <headroom-ai[all]>' "$UV_LOG"
+}
+
+broken_uv_environment() {
+  local tools=$BATS_TEST_TMPDIR/uv-tools
+
+  mkdir -p "$tools/headroom-ai/bin"
+  ln -s "$BATS_TEST_TMPDIR/gone/python3" "$tools/headroom-ai/bin/python"
+  printf '%s\n' \
+    '#!/usr/bin/env bash' \
+    "if [ \"\$*\" = 'tool dir' ]; then printf '%s\\n' '$tools'; exit 0; fi" \
+    'printf "CALL" >>"$UV_LOG"' \
+    'for argument in "$@"; do printf " <%s>" "$argument" >>"$UV_LOG"; done' \
+    'printf "\n" >>"$UV_LOG"' >"$UV_FAKE"
+}
+
+@test "uv tool whose interpreter has gone is a drifted doctor finding naming the reinstall" {
+  broken_uv_environment
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_PLATFORM=macos \
+    UV_LOG="$UV_LOG" "$RIG" doctor
+  [[ "$output" == *'headroom: drifted via uv (interpreter-missing); owner=uv; action=reinstall-with-rig-apply'* ]] || { printf '%s\n' "$output" >&3; false; }
+  [[ "$output" != *'headroom: missing'* ]] || false
+}
+
+@test "apply reinstalls a uv tool whose interpreter has gone" {
+  broken_uv_environment
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_PLATFORM=macos \
+    UV_LOG="$UV_LOG" "$RIG" apply
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  grep -Fx 'CALL <tool> <install> <--reinstall> <--python-preference> <only-managed> <headroom-ai[all]>' "$UV_LOG"
+}
+
+@test "a declaration pins a uv Python and keeps the managed default" {
+  sed -i.bak 's|^install.locator = "headroom-ai\[all\]"|&\ninstall.arguments = ["--python", "3.14"]|' "$CONFIG_HOME/rig.toml"
+  grep -F 'install.arguments' "$CONFIG_HOME/rig.toml"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_PLATFORM=macos \
+    UV_LOG="$UV_LOG" "$RIG" apply
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  grep -Fx 'CALL <tool> <install> <--python> <3.14> <--python-preference> <only-managed> <headroom-ai[all]>' "$UV_LOG"
+}
+
+@test "a declaration opts out of the managed uv Python with its own preference" {
+  sed -i.bak 's|^install.locator = "headroom-ai\[all\]"|&\ninstall.arguments = ["--python-preference", "system"]|' "$CONFIG_HOME/rig.toml"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_PLATFORM=macos \
+    UV_LOG="$UV_LOG" "$RIG" apply
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  grep -Fx 'CALL <tool> <install> <--python-preference> <system> <headroom-ai[all]>' "$UV_LOG"
 }

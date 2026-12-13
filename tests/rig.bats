@@ -3074,7 +3074,8 @@ bootstrap-profile = "default"' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/bootstrap.
     'brew|--global value|install|--cask|homebrew/cask/visual-studio-code' \
     'chezmoi|apply|--|/tmp/example target' \
     'brew|--global value|install|--formula|--formula value|homebrew/core/jq' \
-    'uv|tool|install|ruff' \
+    'uv|tool|dir' \
+    'uv|tool|install|--python-preference|only-managed|ruff' \
     'mas|install|12345')" ]
 }
 

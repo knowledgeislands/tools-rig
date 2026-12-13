@@ -1624,6 +1624,7 @@ rig_observe_plan() {
       case "$state:$detail" in
         missing:*) RIG_OBSERVATION_DETAIL=run-rig-apply ;;
         drifted:source-mismatch:*) RIG_OBSERVATION_DETAIL=manual-source-review ;;
+        drifted:interpreter-missing) RIG_OBSERVATION_DETAIL=reinstall-with-rig-apply ;;
         drifted:*) RIG_OBSERVATION_DETAIL=review-then-run-rig-apply ;;
         unknown:blocked-by:*) RIG_OBSERVATION_DETAIL=resolve-${detail#blocked-by:} ;;
         unavailable:unsupported-capability:*) RIG_OBSERVATION_DETAIL=declare-observe-capability ;;
