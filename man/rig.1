@@ -564,6 +564,22 @@ npm, and Skills CLI native operations, deduplicated by selected installation.
 selects a complete profile.
 Unsupported providers are skipped; unavailable executables produce unavailable
 rows while independent work continues, returning 1.
+Homebrew items that
+.B brew outdated
+does not list are skipped as
+.BR current ,
+even under
+.BR \-\-dry-run .
+A cask whose application is open, or whose installer needs a person, is reported
+as
+.B waiting
+(
+.B app-open:NAME
+or
+.BR installer-needs-person )
+and is never upgraded or quit; a later run upgrades it once the application is
+closed. A uv tool whose interpreter has gone is reinstalled from its
+declaration.
 Runtime, plugin, KI, and local skill authorities are not advanced.
 .B \-\-dry-run
 performs resolution and preflight without provider mutation.

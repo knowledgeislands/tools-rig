@@ -11,6 +11,8 @@ setup() {
   rig_test_provider brew
   rig_test_provider_response brew 'install --formula example/alpha' 0 -
   rig_test_provider_response brew 'upgrade --formula example/alpha' 0 -
+  rig_test_provider_response brew 'outdated --formula --quiet' 0 'example/alpha'
+  rig_test_provider_response brew 'outdated --cask --quiet' 0 -
   printf '%s\n' \
     '[rig]' 'schema = 1' 'default-profile = "default"' \
     '[category.core]' 'name = "Core"' 'purpose = "Core tools"' \
@@ -71,7 +73,8 @@ run_rig() {
   run_rig upgrade --dry-run
   [ "$status" -eq 0 ]
   rig_test_report_contains "$output" $'alpha\thomebrew\tplanned' || false
-  [ ! -s "$RIG_TEST_PROVIDER_LOG" ]
+  # Only read-only outdated queries are made; nothing mutates.
+  ! grep -Fv -e 'brew|outdated ' "$RIG_TEST_PROVIDER_LOG" || false
 }
 
 @test "doctor names missing or outdated Command Line Tools once for Homebrew work" {

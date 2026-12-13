@@ -46,3 +46,6 @@ None. KI-TOOL-RIG-CORE-075 is related through the same `headroom` tool but indep
 ## Discussion
 
 Captured at Kris's request from Lupin (personal.summit), sent through Kitteth to Ferris (ki.tools) on 30 November 2026. It is a new record rather than an addition to KI-TOOL-RIG-CORE-075, whose scope is restarting a stale service process after `rig upgrade` advances its tool; a broken interpreter after a Homebrew change is a different failure, found by a different check, with a different fix. The three suggestions from the incident (doctor detection, managed Pythons, an upgrade guard) are one record because detection and prevention share the uv observation path and the guard is likely out. Untriaged: adopt it under `ki-work next` and plan it under `ki-work plan`.
+
+
+_13 December 2026, Hob Terra (BREW-DAILY a):_ `rig upgrade` now reinstalls a declared uv tool whose interpreter has gone, with its declared arguments. The doctor finding and the managed-Python choice remain open.

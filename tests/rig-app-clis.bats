@@ -15,6 +15,11 @@ setup() {
   : >"$CLI_TEST_LOG"
   cat >"$PROVIDER" <<'SH'
 #!/usr/bin/env bash
+case "$*" in
+  'outdated --formula --quiet') exit 0 ;;
+  'outdated --cask --quiet') printf 'vendor/tap/example\n'; exit 0 ;;
+  'info --cask --json=v2 vendor/tap/example') printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
+esac
 printf '%s\n' "$*" >>"$CLI_TEST_LOG"
 case "$*" in
   'list --cask --versions example') printf 'example 1\n' ;;

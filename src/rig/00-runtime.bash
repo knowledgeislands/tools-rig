@@ -318,6 +318,8 @@ rig_command_help() {
   if [ "$command" = upgrade ]; then
     printf '%s\n' '' 'Interactive progress uses an owned footer and compact native-batch handoffs.'
     printf '%s\n' 'Self-updating applications are reported as skipped; Rig never upgrades or adopts their bundles.'
+    printf '%s\n' 'Homebrew items that are not outdated are skipped as current; a cask whose app is open, or whose installer needs a person, waits and is never upgraded.' \
+      'A uv tool whose interpreter has gone is reinstalled from its declaration.'
     printf '%s\n' 'Unattended mode sets Homebrew NONINTERACTIVE=1; native failures keep their results.' \
       'It does not prevent terminal or graphical authentication or impose a time limit.'
   fi

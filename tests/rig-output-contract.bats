@@ -228,6 +228,10 @@ use_upgrade_fixture() {
   executable=$BATS_TEST_TMPDIR/upgrade-brew
   cat >"$executable" <<'SH'
 #!/usr/bin/env bash
+case "$*" in
+  'outdated --formula --quiet') printf 'alpha-fixture\n'; exit 0 ;;
+  'outdated --cask --quiet') exit 0 ;;
+esac
 printf '%s\n' "$*" >>"$CONTRACT_PROVIDER_LOG"
 case "$*" in
   'upgrade --formula alpha-fixture'|'install --formula alpha-fixture')

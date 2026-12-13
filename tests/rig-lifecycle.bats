@@ -22,6 +22,15 @@ write_fake_provider() {
   local provider=$1
   cat >"$FAKE_BIN/$provider" <<'SCRIPT'
 #!/usr/bin/env bash
+case "${0##*/}:$1" in
+  brew:outdated)
+    case "$*" in
+      *--formula*) printf 'brew-one\nready-formula\n' ;;
+      *--cask*) printf 'brew-two\nfailing-cask\n' ;;
+    esac
+    exit 0 ;;
+  brew:info) printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
+esac
 printf '%s\t' "${0##*/}" >>"$RIG_TEST_LOG"
 printf '%s\n' "$*" >>"$RIG_TEST_LOG"
 case "${0##*/}:$1" in
@@ -164,6 +173,12 @@ tools = ["store-app", "formula-success", "cask-failure"]
 EOF
   cat >"$FAKE_BIN/brew" <<'SCRIPT'
 #!/usr/bin/env bash
+# Read-only queries are answered without being logged: the call log records mutations.
+case "$*" in
+  'outdated --formula --quiet') printf 'ready-formula\n'; exit 0 ;;
+  'outdated --cask --quiet') printf 'failing-cask\n'; exit 0 ;;
+  'info --cask --json=v2 failing-cask') printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
+esac
 printf 'brew\t%s\n' "$*" >>"$RIG_TEST_LOG"
 printf 'brew-noninteractive\t%s\n' "${NONINTERACTIVE:-unset}" >>"$RIG_TEST_LOG"
 if IFS= read -r answer; then
@@ -237,14 +252,14 @@ SCRIPT
   rig_test_report_contains "$output" $'ruff\tuv\tunavailable\texecutable-unavailable' || false
   rig_test_report_contains "$output" $'brew-one\thomebrew\tplanned\tupgrade' || false
   rig_test_report_contains "$output" $'brew-two\thomebrew\tplanned\tupgrade' || false
-  [[ "$output" == *'Summary: planned=4 completed=0 failed=0 unavailable=1 skipped=1'* ]] || false
+  [[ "$output" == *'Summary: planned=4 completed=0 failed=0 unavailable=1 skipped=1 waiting=0'* ]] || false
   [ ! -e "$CALL_LOG" ]
 
   run run_rig upgrade
 
   [ "$status" -eq 1 ]
   rig_test_report_contains "$output" $'ruff\tuv\tunavailable\texecutable-unavailable' || false
-  [[ "$output" == *'Summary: planned=0 completed=4 failed=0 unavailable=1 skipped=1'* ]] || false
+  [[ "$output" == *'Summary: planned=0 completed=4 failed=0 unavailable=1 skipped=1 waiting=0'* ]] || false
   grep -Fqx $'brew\tupgrade --formula brew-one' "$CALL_LOG"
   grep -Fqx $'brew\tupgrade --cask brew-two' "$CALL_LOG"
   grep -Fqx $'mise\tupgrade node' "$CALL_LOG"
@@ -268,6 +283,11 @@ SCRIPT
   chmod +x "$FAKE_BIN/uv"
   cat >"$FAKE_BIN/brew" <<'SCRIPT'
 #!/usr/bin/env bash
+case "$*" in
+  'outdated --formula --quiet') printf 'brew-one\n'; exit 0 ;;
+  'outdated --cask --quiet') printf 'brew-two\n'; exit 0 ;;
+  info*) printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
+esac
 printf 'brew\t%s\n' "$*" >>"$RIG_TEST_LOG"
 printf 'brew-noninteractive\t%s\n' "${NONINTERACTIVE:-unset}" >>"$RIG_TEST_LOG"
 SCRIPT
@@ -294,7 +314,7 @@ SCRIPT
   grep -Fqx $'platform\tfixture' "$report"
   grep -Fqx $'status\t0' "$report"
   grep -Fqx $'result\tsucceeded' "$report"
-  grep -Fqx $'summary\tplanned=0 completed=5 failed=0 unavailable=0 skipped=1' "$report"
+  grep -Fqx $'summary\tplanned=0 completed=5 failed=0 unavailable=0 skipped=1 waiting=0' "$report"
   grep -Fqx $'TARGET\tPROVIDER\tRESULT\tDETAIL' "$report"
   grep -Fqx $'ruff\tuv\tcompleted\tupgrade' "$report"
   grep -Fqx $'dotfiles\tchezmoi\tskipped\tunsupported-upgrade' "$report"
@@ -381,7 +401,7 @@ EOF
   rig_test_report_contains "$output" $'cask-failure\thomebrew\tfailed\texit:7' || false
   rig_test_report_contains "$output" $'formula-success\thomebrew\tcompleted\tupgrade' || false
   rig_test_report_contains "$output" $'store-app\tmas\tunavailable\tinteractive-required' || false
-  [[ "$output" == *'Summary: planned=0 completed=1 failed=1 unavailable=1 skipped=0'* ]] || false
+  [[ "$output" == *'Summary: planned=0 completed=1 failed=1 unavailable=1 skipped=0 waiting=0'* ]] || false
   [ "$(grep -c $'^brew\tupgrade' "$CALL_LOG")" -eq 2 ] || false
   [ "$(grep -Fc $'brew-stdin\tend-of-file' "$CALL_LOG")" -eq 2 ] || false
   [ "$(grep -Fc $'brew-noninteractive\t1' "$CALL_LOG")" -eq 2 ] || false
@@ -393,7 +413,7 @@ EOF
   [ -f "$report" ] || false
   grep -Fqx $'status\t1' "$report"
   grep -Fqx $'result\tincomplete' "$report"
-  grep -Fqx $'summary\tplanned=0 completed=1 failed=1 unavailable=1 skipped=0' "$report"
+  grep -Fqx $'summary\tplanned=0 completed=1 failed=1 unavailable=1 skipped=0 waiting=0' "$report"
   grep -Fqx $'cask-failure\thomebrew\tfailed\texit:7' "$report"
   grep -Fqx $'formula-success\thomebrew\tcompleted\tupgrade' "$report"
   grep -Fqx $'store-app\tmas\tunavailable\tinteractive-required' "$report"
@@ -412,7 +432,7 @@ EOF
   rig_test_report_contains "$output" $'cask-failure\thomebrew\tplanned\tupgrade' || false
   rig_test_report_contains "$output" $'formula-success\thomebrew\tplanned\tupgrade' || false
   rig_test_report_contains "$output" $'store-app\tmas\tunavailable\tinteractive-required' || false
-  [[ "$output" == *'Summary: planned=2 completed=0 failed=0 unavailable=1 skipped=0'* ]] || false
+  [[ "$output" == *'Summary: planned=2 completed=0 failed=0 unavailable=1 skipped=0 waiting=0'* ]] || false
   [ ! -e "$CALL_LOG" ] || false
   [ "$(cat "$STATE_HOME/last-upgrade")" = 'previous report remains authoritative' ] || false
 }
@@ -527,6 +547,11 @@ hold_operation_lock() {
 @test "a live upgrade holds the operation lock for its whole run and then releases it" {
   cat >"$FAKE_BIN/brew" <<'SCRIPT'
 #!/usr/bin/env bash
+case "$*" in
+  'outdated --formula --quiet') printf 'brew-one\n'; exit 0 ;;
+  'outdated --cask --quiet') printf 'brew-two\n'; exit 0 ;;
+  info*) printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
+esac
 owner=free
 [ ! -f "$RIG_STATE_HOME/operation/fixture.lock/owner" ] ||
   owner=$(cut -d' ' -f2- "$RIG_STATE_HOME/operation/fixture.lock/owner")
@@ -551,4 +576,94 @@ SCRIPT
   [ "$status" -eq 2 ] || false
   [ ! -e "$CALL_LOG" ] || false
   grep -Fqx $'detail\toperation-lock=active owner=remove' "$STATE_HOME/last-upgrade"
+}
+
+write_brew_upgrade_fixture() {
+  # $1 outdated formulae, $2 outdated casks, $3 the cask's info JSON
+  cat >"$FAKE_BIN/brew" <<SCRIPT
+#!/usr/bin/env bash
+case "\$*" in
+  'outdated --formula --quiet') printf '%s' "$1"; exit 0 ;;
+  'outdated --cask --quiet') printf '%s' "$2"; exit 0 ;;
+  'info --cask --json=v2 brew-two') printf '%s\\n' '$3'; exit 0 ;;
+esac
+printf 'brew\\t%s\\n' "\$*" >>"\$RIG_TEST_LOG"
+SCRIPT
+  chmod +x "$FAKE_BIN/brew"
+}
+
+@test "upgrade plans only what Homebrew reports outdated and marks the rest current" {
+  write_brew_upgrade_fixture $'brew-one\n' '' '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]'
+
+  run run_rig upgrade --dry-run
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'brew-one\thomebrew\tplanned\tupgrade' || false
+  rig_test_report_contains "$output" $'brew-two\thomebrew\tskipped\tcurrent' || false
+
+  run run_rig upgrade
+
+  [ "$status" -eq 0 ]
+  grep -Fqx $'brew\tupgrade --formula brew-one' "$CALL_LOG"
+  ! grep -Fq -- '--cask' "$CALL_LOG" || false
+}
+
+@test "a cask whose app is open waits for the person and is never upgraded" {
+  local app_dir pid
+  app_dir=$BATS_TEST_TMPDIR/Open\ Fixture.app/Contents/MacOS
+  mkdir -p "$app_dir"
+  printf '#!/bin/sh\nsleep 60\n' >"$app_dir/open-fixture"
+  chmod +x "$app_dir/open-fixture"
+  "$app_dir/open-fixture" &
+  pid=$!
+  write_brew_upgrade_fixture '' $'brew-two\n' '[{"artifacts":[{"app":["Open Fixture.app"]}]}]'
+
+  run run_rig upgrade
+  local text_status=$status text_output=$output
+  run run_rig upgrade --format json
+  kill "$pid"
+  wait "$pid" 2>/dev/null || true
+
+  [ "$text_status" -eq 0 ] || { printf '%s\n' "$text_output" >&3; false; }
+  rig_test_report_contains "$text_output" $'brew-two\thomebrew\twaiting\tapp-open:Open Fixture.app' || false
+  [[ "$text_output" == *'waiting=1'* ]] || false
+  ! grep -Fq -- 'upgrade --cask' "$CALL_LOG" 2>/dev/null || false
+  [[ "$output" == *'"waiting"'* ]] || false
+  [[ "$output" == *'app-open:Open Fixture.app'* ]] || false
+}
+
+@test "a cask whose installer needs a person waits for them" {
+  write_brew_upgrade_fixture '' $'brew-two\n' '[{"artifacts":[{"pkg":["Fixture.pkg"]}]}]'
+
+  run run_rig upgrade --unattended </dev/null
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'brew-two\thomebrew\twaiting\tinstaller-needs-person' || false
+  ! grep -Fq -- 'upgrade --cask' "$CALL_LOG" 2>/dev/null || false
+}
+
+@test "upgrade runs nothing for Homebrew when its outdated list cannot be read" {
+  printf '#!/bin/sh\nexit 99\n' >"$FAKE_BIN/brew"
+
+  run run_rig upgrade
+
+  [ "$status" -eq 1 ]
+  rig_test_report_contains "$output" $'brew-one\thomebrew\tunavailable\toutdated-check-failed' || false
+}
+
+@test "upgrade reinstalls a uv tool whose interpreter has gone instead of upgrading it" {
+  mkdir -p "$BATS_TEST_TMPDIR/uv-tools/ruff/bin"
+  ln -s "$BATS_TEST_TMPDIR/gone/python3" "$BATS_TEST_TMPDIR/uv-tools/ruff/bin/python"
+  cat >"$FAKE_BIN/uv" <<SCRIPT
+#!/usr/bin/env bash
+[ "\$*" != 'tool dir' ] || { printf '%s\\n' '$BATS_TEST_TMPDIR/uv-tools'; exit 0; }
+printf 'uv\\t%s\\n' "\$*" >>"\$RIG_TEST_LOG"
+SCRIPT
+  chmod +x "$FAKE_BIN/uv"
+
+  run run_rig upgrade
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  grep -Fqx $'uv\ttool install --reinstall ruff[format]' "$CALL_LOG"
+  ! grep -Fq 'tool upgrade ruff' "$CALL_LOG" || false
 }
