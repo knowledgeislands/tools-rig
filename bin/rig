@@ -317,7 +317,8 @@ rig_command_help() {
   fi
   if [ "$command" = upgrade ]; then
     printf '%s\n' '' 'Interactive progress uses an owned footer and compact native-batch handoffs.'
-    printf '%s\n' 'Self-updating applications are reported as skipped; Rig never upgrades or adopts their bundles.'
+    printf '%s\n' 'Self-updating applications are upgraded only when Homebrew lists them outdated and they are not running; otherwise they are skipped.' \
+      'Outdated Homebrew formulae and casks nobody declared are upgraded too (no cleanup). Every real run writes last-upgrade.json in the state directory.'
     printf '%s\n' 'Homebrew items that are not outdated are skipped as current; a cask whose app is open, or whose installer needs a person, waits and is never upgraded.' \
       'A uv tool whose interpreter has gone is reinstalled from its declaration.'
     printf '%s\n' 'Unattended mode sets Homebrew NONINTERACTIVE=1; native failures keep their results.' \
@@ -17819,15 +17820,71 @@ rig_execute_lifecycle_task() {
 }
 
 # Homebrew's own outdated lists, read once per upgrade so Rig plans and runs only
-# what is really outdated (rig_homebrew_outdated sets RIG_OUTDATED_*).
+# what is really outdated. Casks include the self-updating ones Homebrew would
+# otherwise hide (BREW-ALL a). rig_homebrew_outdated sets RIG_OUTDATED_FORMULAE and
+# RIG_OUTDATED_CASKS (names) and RIG_OUTDATED_FORMULA_ROWS and RIG_OUTDATED_CASK_ROWS
+# (name, installed and current version, tab separated, one per line).
+rig_homebrew_parse_outdated() {
+  local text line name from to rows names
+  local pattern='^([^[:space:]]+) \((.*)\) (<|!=) (.*)$'
+
+  text=$1
+  rows=
+  names=
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    from=
+    to=
+    if [[ $line =~ $pattern ]]; then
+      name=${BASH_REMATCH[1]}
+      from=${BASH_REMATCH[2]}
+      to=${BASH_REMATCH[4]}
+    else
+      name=${line%%[[:space:]]*}
+    fi
+    names="${names}${name}"$'\n'
+    rows="${rows}${name}"$'\t'"${from}"$'\t'"${to}"$'\n'
+  done <<< "$text"
+  RIG_PARSED_NAMES=${names%$'\n'}
+  RIG_PARSED_ROWS=${rows%$'\n'}
+}
+
 rig_homebrew_outdated() {
-  local executable
+  local executable text
 
   executable=$1
   RIG_OUTDATED_FORMULAE=
   RIG_OUTDATED_CASKS=
-  RIG_OUTDATED_FORMULAE=$("$executable" outdated --formula --quiet </dev/null 2>/dev/null) || return 1
-  RIG_OUTDATED_CASKS=$("$executable" outdated --cask --quiet </dev/null 2>/dev/null) || return 1
+  RIG_OUTDATED_FORMULA_ROWS=
+  RIG_OUTDATED_CASK_ROWS=
+  text=$("$executable" outdated --formula --verbose </dev/null 2>/dev/null) || return 1
+  rig_homebrew_parse_outdated "$text"
+  RIG_OUTDATED_FORMULAE=$RIG_PARSED_NAMES
+  RIG_OUTDATED_FORMULA_ROWS=$RIG_PARSED_ROWS
+  text=$("$executable" outdated --cask --greedy-auto-updates --verbose </dev/null 2>/dev/null) || return 1
+  rig_homebrew_parse_outdated "$text"
+  RIG_OUTDATED_CASKS=$RIG_PARSED_NAMES
+  RIG_OUTDATED_CASK_ROWS=$RIG_PARSED_ROWS
+}
+
+# Sets RIG_VER_FROM and RIG_VER_TO for one outdated formula or cask (empty when unknown).
+rig_homebrew_versions() {
+  local kind name rows row_name from to
+
+  kind=$1
+  name=${2##*/}
+  RIG_VER_FROM=
+  RIG_VER_TO=
+  if [ "$kind" = cask ]; then rows=$RIG_OUTDATED_CASK_ROWS; else rows=$RIG_OUTDATED_FORMULA_ROWS; fi
+  while IFS=$'\t' read -r row_name from to; do
+    [ -n "$row_name" ] || continue
+    if [ "${row_name##*/}" = "$name" ]; then
+      RIG_VER_FROM=$from
+      RIG_VER_TO=$to
+      return 0
+    fi
+  done <<< "$rows"
+  return 0
 }
 
 rig_homebrew_listed() {
@@ -17958,11 +18015,200 @@ rig_write_last_run_report() {
   return 0
 }
 
+# One record per upgrade row that completed or could not (BREW-ALL a), kept as
+# unit-separated fields: item, provider, type, result, reason, from, to.
+rig_record_upgrade_row() {
+  local row label provider result detail type from to rest sep
+
+  row=$1
+  type=$2
+  from=$3
+  to=$4
+  sep=$'\037'
+  label=${row%%$'\t'*}
+  rest=${row#*$'\t'}
+  provider=${rest%%$'\t'*}
+  rest=${rest#*$'\t'}
+  result=${rest%%$'\t'*}
+  detail=${rest#*$'\t'}
+  case "$result" in
+    completed|waiting|failed|unavailable) ;;
+    *) return 0 ;;
+  esac
+  RIG_UPGRADE_RECORDS="${RIG_UPGRADE_RECORDS}${label}${sep}${provider}${sep}${type}${sep}${result}${sep}${detail}${sep}${from}${sep}${to}"$'\n'
+}
+
+# Type of a declared row for the result file: formula and cask for Homebrew,
+# skill for a skill, otherwise the provider's adapter name.
+rig_lifecycle_row_type() {
+  local provider binding adapter
+
+  provider=$1
+  binding=$2
+  case "$binding" in skill.*) RIG_ROW_TYPE=skill; return 0 ;; esac
+  rig_provider_adapter "$provider" || { RIG_ROW_TYPE=$provider; return 0; }
+  adapter=$RIG_VALUE
+  RIG_ROW_TYPE=$adapter
+  if [ "$adapter" = homebrew ] && rig_get_value "$binding" kind; then
+    RIG_ROW_TYPE=$RIG_VALUE
+  fi
+  return 0
+}
+
+# A self-updating cask Homebrew lists as outdated is upgraded like any other
+# cask when nothing blocks it (BREW-ALL a).
+rig_lifecycle_greedy_outdated() {
+  local action provider binding ready kind locator
+
+  action=$1
+  provider=$2
+  binding=$3
+  ready=$4
+  [ "$action" = upgrade ] && [ "$ready" -eq 1 ] || return 1
+  case "$binding" in ''|skill.*) return 1 ;; esac
+  rig_provider_adapter "$provider" || return 1
+  [ "$RIG_VALUE" = homebrew ] || return 1
+  rig_get_value "$binding" kind || return 1
+  kind=$RIG_VALUE
+  [ "$kind" = cask ] || return 1
+  rig_get_value "$binding" locator || return 1
+  locator=$RIG_VALUE
+  rig_homebrew_listed "$RIG_OUTDATED_CASKS" "$locator"
+}
+
+# Declared Homebrew items as "kind:name" lines, so Rig can tell which outdated
+# formulae and casks nobody declared.
+rig_lifecycle_declared_homebrew() {
+  local index provider binding kind locator out
+
+  out=
+  index=0
+  while [ "$index" -lt "${#RIG_LIFECYCLE_KEYS[@]}" ]; do
+    provider=${RIG_LIFECYCLE_PROVIDERS[$index]}
+    binding=${RIG_LIFECYCLE_BINDINGS[$index]}
+    case "$binding" in
+      ''|skill.*) ;;
+      *)
+        if rig_provider_adapter "$provider" && [ "$RIG_VALUE" = homebrew ] &&
+          rig_get_value "$binding" kind; then
+          kind=$RIG_VALUE
+          if rig_get_value "$binding" locator; then
+            locator=$RIG_VALUE
+            out="${out}${kind}:${locator##*/}"$'\n'
+          fi
+        fi
+        ;;
+    esac
+    index=$((index + 1))
+  done
+  RIG_DECLARED_HOMEBREW=$out
+}
+
+# Classify a row that waits for a person: sets RIG_WAIT_KIND, RIG_WAIT_LABEL,
+# RIG_WAIT_ACTION and RIG_WAIT_COMMAND (the last may be empty).
+rig_upgrade_wait_info() {
+  local item type reason name
+
+  item=$1
+  type=$2
+  reason=$3
+  RIG_WAIT_COMMAND=
+  case "$reason" in
+    app-open:*)
+      name=${reason#app-open:}
+      name=${name%.app}
+      RIG_WAIT_KIND=open-app
+      RIG_WAIT_LABEL="$name is open"
+      RIG_WAIT_ACTION="Quit $name when convenient; the next nightly run upgrades it, or run rig upgrade."
+      RIG_WAIT_COMMAND="rig upgrade"
+      ;;
+    installer-needs-person)
+      RIG_WAIT_KIND=installer-password
+      RIG_WAIT_LABEL="$item needs its installer"
+      RIG_WAIT_ACTION="Run the command in a terminal and enter your password when asked."
+      RIG_WAIT_COMMAND="brew upgrade --cask $item"
+      ;;
+    interactive-required)
+      RIG_WAIT_KIND=interactive-app-store
+      RIG_WAIT_LABEL="$item needs the App Store"
+      RIG_WAIT_ACTION="Update it in the App Store, or run mas upgrade in a terminal."
+      RIG_WAIT_COMMAND="mas upgrade"
+      ;;
+    *)
+      RIG_WAIT_KIND=failure
+      RIG_WAIT_LABEL="$item did not upgrade"
+      RIG_WAIT_ACTION="Run rig upgrade in a terminal, read the error, and tell Kitteth if it persists."
+      RIG_WAIT_COMMAND="rig upgrade"
+      ;;
+  esac
+}
+
+rig_json_nullable() {
+  if [ -z "$1" ]; then
+    printf null
+  else
+    rig_json_escape "$1"
+    printf '"%s"' "$RIG_VALUE"
+  fi
+}
+
+# The stable machine-readable result of the last real upgrade run, one file per
+# machine: ${state}/last-upgrade.json, rewritten after every run that is not a dry run.
+rig_write_last_upgrade_json() {
+  local status result counts state_home target staging observed host sep
+  local item provider type rrow reason from to
+  local completed_json waiting_json
+
+  status=$1
+  result=$2
+  counts=$3
+  rig_effective_state_home || return 0
+  state_home=$RIG_VALUE
+  target=$state_home/last-upgrade.json
+  mkdir -p "$state_home" 2>/dev/null || return 0
+  [ -d "$state_home" ] || return 0
+  if [ -L "$target" ] || { [ -e "$target" ] && [ ! -f "$target" ]; }; then
+    printf 'rig: warning: last-upgrade.json target is not a regular file\n' >&2
+    return 0
+  fi
+  observed=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null) || observed=
+  host=$(uname -n 2>/dev/null) || host=
+  host=${host%%.*}
+  sep=$'\037'
+  completed_json=
+  waiting_json=
+  while IFS=$sep read -r item provider type rrow reason from to; do
+    [ -n "$item" ] || continue
+    if [ "$rrow" = completed ]; then
+      completed_json="${completed_json}${completed_json:+,}"$'\n    {"item": '
+      completed_json="${completed_json}$(rig_json_nullable "$item"), \"provider\": $(rig_json_nullable "$provider"), \"type\": $(rig_json_nullable "$type"), \"from\": $(rig_json_nullable "$from"), \"to\": $(rig_json_nullable "$to")}"
+    else
+      rig_upgrade_wait_info "$item" "$type" "$reason"
+      waiting_json="${waiting_json}${waiting_json:+,}"$'\n    {"item": '
+      waiting_json="${waiting_json}$(rig_json_nullable "$item"), \"provider\": $(rig_json_nullable "$provider"), \"type\": $(rig_json_nullable "$type"), \"kind\": $(rig_json_nullable "$RIG_WAIT_KIND"), \"label\": $(rig_json_nullable "$RIG_WAIT_LABEL"), \"reason\": $(rig_json_nullable "$reason"), \"from\": $(rig_json_nullable "$from"), \"to\": $(rig_json_nullable "$to"), \"action\": $(rig_json_nullable "$RIG_WAIT_ACTION"), \"command\": $(rig_json_nullable "$RIG_WAIT_COMMAND")}"
+    fi
+  done <<< "$RIG_UPGRADE_RECORDS"
+  staging=$state_home/.last-upgrade.json.$$
+  {
+    printf '{\n  "schema": 1,\n  "rig": %s,\n' "$(rig_json_nullable "$RIG_VERSION")"
+    printf '  "finished_at": %s,\n  "host": %s,\n' "$(rig_json_nullable "$observed")" "$(rig_json_nullable "$host")"
+    printf '  "profile": %s,\n  "platform": %s,\n' "$(rig_json_nullable "$RIG_RESOLVED_PROFILE")" "$(rig_json_nullable "$RIG_RESOLVED_PLATFORM")"
+    printf '  "unattended": %s,\n' "$([ "$RIG_UNATTENDED" -eq 1 ] && printf true || printf false)"
+    printf '  "result": %s,\n  "status": %s,\n' "$(rig_json_nullable "$result")" "$status"
+    printf '  "counts": {%s},\n' "$counts"
+    printf '  "waiting": [%s%s],\n' "$waiting_json" "${waiting_json:+$'\n  '}"
+    printf '  "completed": [%s%s]\n}\n' "$completed_json" "${completed_json:+$'\n  '}"
+  } >"$staging" 2>/dev/null || { rm -f "$staging"; return 0; }
+  mv -f "$staging" "$target" 2>/dev/null || rm -f "$staging"
+  return 0
+}
+
 rig_run_lifecycle_tasks() {
   local action dry_run index label provider binding supported executable native_status progress_scope
   local planned completed failed unavailable skipped supported_total exit_code preflight_status
   local rows row outcome_result outcome_detail summary preflight_executable
   local waiting outdated_ready outdated_executable verdict adapter_kind kind_value locator_value
+  local detail row_type ver_from ver_to extra_kind extra_name extra_from extra_to extra_reason declared extra_rows
 
   action=$1
   dry_run=$2
@@ -17974,6 +18220,7 @@ rig_run_lifecycle_tasks() {
   waiting=0
   outdated_ready=0
   outdated_executable=
+  RIG_UPGRADE_RECORDS=
   supported_total=0
   exit_code=0
   rig_progress_start "$action preflight" "${#RIG_LIFECYCLE_KEYS[@]}"
@@ -18048,6 +18295,8 @@ rig_run_lifecycle_tasks() {
   rig_progress_finish
   RIG_OUTDATED_FORMULAE=
   RIG_OUTDATED_CASKS=
+  RIG_OUTDATED_FORMULA_ROWS=
+  RIG_OUTDATED_CASK_ROWS=
   if [ "$action" = upgrade ]; then
     index=0
     while [ "$index" -lt "${#RIG_LIFECYCLE_KEYS[@]}" ]; do
@@ -18076,21 +18325,30 @@ rig_run_lifecycle_tasks() {
     binding=${RIG_LIFECYCLE_BINDINGS[$index]}
     supported=${RIG_LIFECYCLE_SUPPORTED[$index]}
     executable=${RIG_LIFECYCLE_EXECUTABLES[$index]}
+    detail=${RIG_LIFECYCLE_DETAILS[$index]-}
     row=
+    ver_from=
+    ver_to=
+    # A self-updating cask that Homebrew lists as outdated is handled as an
+    # ordinary cask, with the executable another Homebrew row resolved.
+    if [ "$detail" = self-updating ] && rig_lifecycle_greedy_outdated "$action" "$provider" "$binding" "$outdated_ready"; then
+      detail=
+      executable=$outdated_executable
+    fi
     if [ "$supported" -ne 1 ]; then
       row=$(printf '%s\t%s\tskipped\tunsupported-%s' "$label" "$provider" "$action")
       printf '%s\n' "$row"
       skipped=$((skipped + 1))
-    elif [ "${RIG_LIFECYCLE_DETAILS[$index]-}" = self-updating ]; then
+    elif [ "$detail" = self-updating ]; then
       row=$(printf '%s\t%s\tskipped\tself-updating' "$label" "$provider")
       printf '%s\n' "$row"
       skipped=$((skipped + 1))
-    elif [[ "${RIG_LIFECYCLE_DETAILS[$index]-}" == pinned:* ]]; then
-      row=$(printf '%s\t%s\tskipped\t%s' "$label" "$provider" "${RIG_LIFECYCLE_DETAILS[$index]}")
+    elif [[ "$detail" == pinned:* ]]; then
+      row=$(printf '%s\t%s\tskipped\t%s' "$label" "$provider" "$detail")
       printf '%s\n' "$row"
       skipped=$((skipped + 1))
-    elif [ -n "${RIG_LIFECYCLE_DETAILS[$index]-}" ]; then
-      row=$(printf '%s\t%s\tunavailable\t%s' "$label" "$provider" "${RIG_LIFECYCLE_DETAILS[$index]}")
+    elif [ -n "$detail" ]; then
+      row=$(printf '%s\t%s\tunavailable\t%s' "$label" "$provider" "$detail")
       printf '%s\n' "$row"
       unavailable=$((unavailable + 1))
       exit_code=1
@@ -18139,8 +18397,67 @@ rig_run_lifecycle_tasks() {
     if [ "$RIG_UNATTENDED" -eq 1 ] && [ -n "$row" ]; then
       rows="${rows}${row}"$'\n'
     fi
+    if [ "$action" = upgrade ] && [ -n "$row" ]; then
+      rig_lifecycle_row_type "$provider" "$binding"
+      row_type=$RIG_ROW_TYPE
+      case "$row_type" in
+        formula|cask) rig_homebrew_versions "$row_type" "$label"; ver_from=$RIG_VER_FROM; ver_to=$RIG_VER_TO ;;
+      esac
+      rig_record_upgrade_row "$row" "$row_type" "$ver_from" "$ver_to"
+    fi
     index=$((index + 1))
   done
+  # Outdated Homebrew formulae and casks nobody declared (dependencies others pulled
+  # in, and apps installed by hand through Homebrew) are upgraded the same way:
+  # never under an open app, never through a password prompt, never a cleanup.
+  if [ "$action" = upgrade ] && [ "$outdated_ready" -eq 1 ]; then
+    rig_lifecycle_declared_homebrew
+    declared=$RIG_DECLARED_HOMEBREW
+    for extra_kind in formula cask; do
+      if [ "$extra_kind" = cask ]; then extra_rows=$RIG_OUTDATED_CASK_ROWS; else extra_rows=$RIG_OUTDATED_FORMULA_ROWS; fi
+      while IFS=$'\t' read -r extra_name extra_from extra_to; do
+        [ -n "$extra_name" ] || continue
+        extra_name=${extra_name##*/}
+        case $'\n'"$declared" in *$'\n'"$extra_kind:$extra_name"$'\n'*) continue ;; esac
+        extra_reason=
+        [ "$extra_kind" != cask ] || extra_reason=$(rig_cask_waiting_reason "$outdated_executable" "$extra_name")
+        if [ -n "$extra_reason" ]; then
+          row=$(printf '%s\thomebrew\twaiting\t%s' "$extra_name" "$extra_reason")
+          printf '%s\n' "$row"
+          waiting=$((waiting + 1))
+        elif [ "$dry_run" -eq 1 ]; then
+          row=$(printf '%s\thomebrew\tplanned\tupgrade-undeclared' "$extra_name")
+          printf '%s\n' "$row"
+          planned=$((planned + 1))
+        else
+          progress_scope=declaration
+          rig_progress_begin "homebrew:$extra_name" "$progress_scope"
+          if [ "$RIG_UNATTENDED" -eq 1 ]; then
+            "$outdated_executable" upgrade "--$extra_kind" "$extra_name" </dev/null 1>&2
+          else
+            "$outdated_executable" upgrade "--$extra_kind" "$extra_name" 1>&2
+          fi
+          native_status=$?
+          if [ "$native_status" -eq 0 ]; then
+            row=$(printf '%s\thomebrew\tcompleted\tupgrade-undeclared' "$extra_name")
+            printf '%s\n' "$row"
+            completed=$((completed + 1))
+            rig_progress_result succeeded "homebrew:$extra_name" "$progress_scope"
+          else
+            row=$(printf '%s\thomebrew\tfailed\texit:%s' "$extra_name" "$native_status")
+            printf '%s\n' "$row"
+            failed=$((failed + 1))
+            exit_code=1
+            rig_progress_result failed "homebrew:$extra_name" "$progress_scope"
+          fi
+        fi
+        if [ "$RIG_UNATTENDED" -eq 1 ]; then
+          rows="${rows}${row}"$'\n'
+        fi
+        rig_record_upgrade_row "$row" "$extra_kind" "$extra_from" "$extra_to"
+      done <<< "$extra_rows"
+    done
+  fi
   rig_progress_finish
   summary="planned=$planned completed=$completed failed=$failed unavailable=$unavailable skipped=$skipped waiting=$waiting"
   printf 'Summary: %s\n' "$summary"
@@ -18155,6 +18472,10 @@ rig_run_lifecycle_tasks() {
   if [ "$RIG_UNATTENDED" -eq 1 ] && [ "$dry_run" -ne 1 ]; then
     rig_write_last_run_report "$action" "$exit_code" "$outcome_result" \
       "$outcome_detail" "$summary" "${rows%$'\n'}"
+  fi
+  if [ "$action" = upgrade ] && [ "$dry_run" -ne 1 ]; then
+    rig_write_last_upgrade_json "$exit_code" "$outcome_result" \
+      "\"planned\": $planned, \"completed\": $completed, \"waiting\": $waiting, \"failed\": $failed, \"unavailable\": $unavailable, \"skipped\": $skipped"
   fi
   return "$exit_code"
 }

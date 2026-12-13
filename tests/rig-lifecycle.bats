@@ -25,8 +25,8 @@ write_fake_provider() {
 case "${0##*/}:$1" in
   brew:outdated)
     case "$*" in
-      *--formula*) printf 'brew-one\nready-formula\n' ;;
-      *--cask*) printf 'brew-two\nfailing-cask\n' ;;
+      *--formula*) printf 'brew-one\n' ;;
+      *--cask*) printf 'brew-two\n' ;;
     esac
     exit 0 ;;
   brew:info) printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
@@ -175,8 +175,8 @@ EOF
 #!/usr/bin/env bash
 # Read-only queries are answered without being logged: the call log records mutations.
 case "$*" in
-  'outdated --formula --quiet') printf 'ready-formula\n'; exit 0 ;;
-  'outdated --cask --quiet') printf 'failing-cask\n'; exit 0 ;;
+  'outdated --formula --verbose') printf 'ready-formula\n'; exit 0 ;;
+  'outdated --cask --greedy-auto-updates --verbose') printf 'failing-cask\n'; exit 0 ;;
   'info --cask --json=v2 failing-cask') printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
 esac
 printf 'brew\t%s\n' "$*" >>"$RIG_TEST_LOG"
@@ -284,8 +284,8 @@ SCRIPT
   cat >"$FAKE_BIN/brew" <<'SCRIPT'
 #!/usr/bin/env bash
 case "$*" in
-  'outdated --formula --quiet') printf 'brew-one\n'; exit 0 ;;
-  'outdated --cask --quiet') printf 'brew-two\n'; exit 0 ;;
+  'outdated --formula --verbose') printf 'brew-one\n'; exit 0 ;;
+  'outdated --cask --greedy-auto-updates --verbose') printf 'brew-two\n'; exit 0 ;;
   info*) printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
 esac
 printf 'brew\t%s\n' "$*" >>"$RIG_TEST_LOG"
@@ -548,8 +548,8 @@ hold_operation_lock() {
   cat >"$FAKE_BIN/brew" <<'SCRIPT'
 #!/usr/bin/env bash
 case "$*" in
-  'outdated --formula --quiet') printf 'brew-one\n'; exit 0 ;;
-  'outdated --cask --quiet') printf 'brew-two\n'; exit 0 ;;
+  'outdated --formula --verbose') printf 'brew-one\n'; exit 0 ;;
+  'outdated --cask --greedy-auto-updates --verbose') printf 'brew-two\n'; exit 0 ;;
   info*) printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
 esac
 owner=free
@@ -583,8 +583,8 @@ write_brew_upgrade_fixture() {
   cat >"$FAKE_BIN/brew" <<SCRIPT
 #!/usr/bin/env bash
 case "\$*" in
-  'outdated --formula --quiet') printf '%s' "$1"; exit 0 ;;
-  'outdated --cask --quiet') printf '%s' "$2"; exit 0 ;;
+  'outdated --formula --verbose') printf '%s' "$1"; exit 0 ;;
+  'outdated --cask --greedy-auto-updates --verbose') printf '%s' "$2"; exit 0 ;;
   'info --cask --json=v2 brew-two') printf '%s\\n' '$3'; exit 0 ;;
 esac
 printf 'brew\\t%s\\n' "\$*" >>"\$RIG_TEST_LOG"
@@ -666,4 +666,151 @@ SCRIPT
   [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
   grep -Fqx $'uv\ttool install --reinstall --python-preference only-managed ruff[format]' "$CALL_LOG"
   ! grep -Fq 'tool upgrade ruff' "$CALL_LOG" || false
+}
+
+write_brew_all_fixture() {
+  # $1 outdated formulae, $2 outdated casks (brew --verbose lines); every cask
+  # is an app named after the cask unless $3 names a cask with a pkg installer
+  cat >"$FAKE_BIN/brew" <<SCRIPT
+#!/usr/bin/env bash
+case "\$*" in
+  'outdated --formula --verbose') printf '%s' '$1'; exit 0 ;;
+  'outdated --cask --greedy-auto-updates --verbose') printf '%s' '$2'; exit 0 ;;
+  'info --cask --json=v2 $3') printf '[{"artifacts":[{"pkg":["Fixture.pkg"]}]}]\\n'; exit 0 ;;
+  'info --cask --json=v2 '*) printf '[{"artifacts":[{"app":["%s.app"]}]}]\\n' "\${4}"; exit 0 ;;
+esac
+printf 'brew\\t%s\\n' "\$*" >>"\$RIG_TEST_LOG"
+case "\$*" in
+  'upgrade --formula broken-lib') exit 5 ;;
+esac
+SCRIPT
+  chmod +x "$FAKE_BIN/brew"
+}
+
+start_open_app() {
+  # $1 the app's name without .app; sets OPEN_APP_PID
+  local dir
+  dir=$BATS_TEST_TMPDIR/$1.app/Contents/MacOS
+  mkdir -p "$dir"
+  printf '#!/bin/sh\nsleep 60\n' >"$dir/$1"
+  chmod +x "$dir/$1"
+  "$dir/$1" &
+  OPEN_APP_PID=$!
+}
+
+@test "upgrade also upgrades outdated formulae and casks nobody declared" {
+  write_brew_all_fixture $'brew-one (1.0) < 1.1\nother-lib (2.0) < 2.1\n' $'brew-two (3.0) != 3.1\nother-app (4.0) != 4.1\n' ''
+
+  run run_rig upgrade --dry-run
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'other-lib\thomebrew\tplanned\tupgrade-undeclared' || false
+  rig_test_report_contains "$output" $'other-app\thomebrew\tplanned\tupgrade-undeclared' || false
+  [ ! -e "$CALL_LOG" ]
+  [ ! -e "$STATE_HOME/last-upgrade.json" ] || false
+
+  run run_rig upgrade
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  grep -Fqx $'brew\tupgrade --formula other-lib' "$CALL_LOG"
+  grep -Fqx $'brew\tupgrade --cask other-app' "$CALL_LOG"
+  ! grep -Eq 'cleanup|autoremove' "$CALL_LOG" || false
+}
+
+@test "the result file names what completed and what waits, with versions and what to do" {
+  local file
+  start_open_app open-fixture
+  write_brew_all_fixture $'brew-one (1.0) < 1.1\nbroken-lib (2.0) < 2.1\n' $'open-fixture (3.0) != 3.1\nneeds-pkg (4.0) != 4.1\n' needs-pkg
+
+  run run_rig upgrade --unattended </dev/null
+  kill "$OPEN_APP_PID"
+  wait "$OPEN_APP_PID" 2>/dev/null || true
+
+  [ "$status" -eq 1 ] || { printf '%s\n' "$output" >&3; false; }
+  file=$STATE_HOME/last-upgrade.json
+  [ -f "$file" ] || false
+  grep -Fq '"schema": 1' "$file"
+  grep -Eq '"finished_at": "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"' "$file"
+  grep -Fq '"host": "' "$file"
+  grep -Fq '"item": "brew-one", "provider": "homebrew", "type": "formula", "from": "1.0", "to": "1.1"' "$file"
+  grep -Fq '"item": "needs-pkg"' "$file"
+  grep -Fq '"kind": "installer-password"' "$file"
+  grep -Fq '"command": "brew upgrade --cask needs-pkg"' "$file"
+  grep -Fq '"item": "open-fixture"' "$file"
+  grep -Fq '"kind": "open-app"' "$file"
+  grep -Fq '"item": "broken-lib"' "$file"
+  grep -Fq '"kind": "failure"' "$file"
+  grep -Fq '"reason": "exit:5"' "$file"
+  grep -Fq '"from": "2.0", "to": "2.1"' "$file"
+  ! grep -Fq 'upgrade --cask open-fixture' "$CALL_LOG" || false
+}
+
+run_rig_macos() {
+  env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$STATE_HOME" \
+    RIG_PLATFORM=macos RIG_TEST_LOG="$CALL_LOG" PATH="$FAKE_BIN:$PATH" "$RIG" "$@"
+}
+
+@test "an open self-updating app waits and a closed one is upgraded" {
+  local file
+  sed 's/^tools = \[/tools = ["self-cask", /' "$CONFIG_HOME/rig.toml" >"$BATS_TEST_TMPDIR/rig.toml.new"
+  cat >>"$BATS_TEST_TMPDIR/rig.toml.new" <<EOF
+
+[tool.self-cask]
+updates = "self"
+name = "Self Cask"
+category = "core"
+purpose = "A self-updating application"
+rationale = "Exercise the greedy cask list"
+platforms = ["macos"]
+artifacts = ["$BATS_TEST_TMPDIR/Self Cask.app"]
+install.provider = "homebrew"
+install.kind = "cask"
+install.locator = "self-cask"
+EOF
+  mv "$BATS_TEST_TMPDIR/rig.toml.new" "$CONFIG_HOME/rig.toml"
+  write_brew_all_fixture '' $'self-cask (1.0) != 2.0\n' ''
+
+  run run_rig_macos upgrade --unattended </dev/null
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  grep -Fqx $'brew\tupgrade --cask self-cask' "$CALL_LOG"
+  rig_test_report_contains "$output" $'self-cask\thomebrew\tcompleted\tupgrade' || false
+
+  : >"$CALL_LOG"
+  start_open_app self-cask
+  write_brew_all_fixture '' $'self-cask (2.0) != 3.0\n' ''
+  run run_rig_macos upgrade --unattended </dev/null
+  kill "$OPEN_APP_PID"
+  wait "$OPEN_APP_PID" 2>/dev/null || true
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'self-cask\thomebrew\twaiting\tapp-open:self-cask.app' || false
+  ! grep -Fq 'upgrade --cask self-cask' "$CALL_LOG" || false
+  file=$STATE_HOME/last-upgrade.json
+  grep -Fq '"kind": "open-app"' "$file"
+  grep -Fq '"label": "self-cask is open"' "$file"
+}
+
+@test "an App Store row waits as interactive-app-store in the result file" {
+  sed 's/^tools = \[/tools = ["store-app", /' "$CONFIG_HOME/rig.toml" >"$BATS_TEST_TMPDIR/rig.toml.new"
+  cat >>"$BATS_TEST_TMPDIR/rig.toml.new" <<'EOF'
+
+[tool.store-app]
+name = "Store App"
+category = "core"
+purpose = "An App Store application"
+rationale = "Unattended runs leave App Store interaction to a person"
+platforms = ["any"]
+install.provider = "mas"
+install.kind = "app"
+install.locator = "497799835"
+EOF
+  mv "$BATS_TEST_TMPDIR/rig.toml.new" "$CONFIG_HOME/rig.toml"
+  printf '#!/bin/sh\nexit 0\n' >"$FAKE_BIN/mas"
+  chmod +x "$FAKE_BIN/mas"
+
+  run run_rig upgrade --unattended </dev/null
+
+  grep -Fq '"kind": "interactive-app-store"' "$STATE_HOME/last-upgrade.json"
+  grep -Fq '"command": "mas upgrade"' "$STATE_HOME/last-upgrade.json"
 }

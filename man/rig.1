@@ -578,8 +578,15 @@ as
 or
 .BR installer-needs-person )
 and is never upgraded or quit; a later run upgrades it once the application is
-closed. A uv tool whose interpreter has gone is reinstalled from its
-declaration.
+closed. Outdated Homebrew formulae and casks that no declaration names, and
+self-updating casks that
+.B brew outdated \-\-greedy\-auto\-updates
+lists, are upgraded under the same rules, with no cleanup. A uv tool whose
+interpreter has gone is reinstalled from its declaration. Every non-dry run
+rewrites
+.I last-upgrade.json
+described under
+.BR FILES .
 Runtime, plugin, KI, and local skill authorities are not advanced.
 .B \-\-dry-run
 performs resolution and preflight without provider mutation.
@@ -1538,6 +1545,20 @@ table omits
 .TP
 .I ${XDG_STATE_HOME:-$HOME/.local/state}/rig
 Default state directory.
+.TP
+.I ${XDG_STATE_HOME:-$HOME/.local/state}/rig/last-upgrade.json
+Result of the most recent
+.B rig upgrade
+that was not a dry run, replaced atomically: JSON with a schema version,
+.BR finished_at ,
+.BR host ,
+counts, and the
+.B waiting
+and
+.B completed
+items with versions. Each waiting item has a
+.BR kind ,
+label, reason, action and command.
 .TP
 .I ${XDG_STATE_HOME:-$HOME/.local/state}/rig/last-upgrade
 Report of the most recent unattended

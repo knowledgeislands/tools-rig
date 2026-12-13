@@ -16,6 +16,45 @@ After reviewing the plan, run `rig upgrade --unattended`. Use an interactive upg
 
 For a failed row, inspect its `exit:N` detail and the native diagnostics before deciding what to retry. Follow the native tool's sign-in or privilege procedure when it asks for one; an ordinary failure alone is not evidence that every cask needs an interactive run.
 
+## Read what was upgraded and what waits
+
+Every `rig upgrade` run that is not a dry run, attended or unattended, replaces one file per machine, `${RIG_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/rig}/last-upgrade.json`, atomically, so a reader never sees half a file. Other programs can read it without running Rig:
+
+- `finished_at` is the run's UTC time, `host` the machine, `schema` the file's version (1). A nightly run keeps the file within about 24 hours of the truth, and older after a missed run, so show `finished_at` beside anything you read from it.
+- `completed` lists what the run upgraded, with `from` and `to` versions (null when the provider reports none).
+- `waiting` lists everything the run could not finish without a person, each with a `kind`: `open-app` (the app is running and Rig never quits it), `installer-password` (a cask whose installer asks for a password), `interactive-app-store` (a Mac App Store update) or `failure`. Each also carries a plain `label`, the `reason` Rig printed, one sentence of `action` and a `command` to run, or null.
+
+Rig also upgrades outdated Homebrew formulae and casks that no declaration names, and self-updating casks that Homebrew lists as outdated, when their app is not running. It never runs `brew cleanup` or `brew autoremove`.
+
+A fictional example:
+
+```json
+{
+  "schema": 1,
+  "rig": "0.9.1",
+  "finished_at": "2026-12-14T02:41:07Z",
+  "host": "examplehost",
+  "profile": "laptop",
+  "platform": "macos",
+  "unattended": true,
+  "result": "incomplete",
+  "status": 1,
+  "counts": {"planned": 0, "completed": 4, "waiting": 3, "failed": 1, "unavailable": 1, "skipped": 120},
+  "waiting": [
+    {"item": "sample-editor", "provider": "homebrew", "type": "cask", "kind": "open-app", "label": "Sample Editor is open", "reason": "app-open:Sample Editor.app", "from": "4.2.0", "to": "4.3.0", "action": "Quit Sample Editor when convenient; the next nightly run upgrades it, or run rig upgrade.", "command": "rig upgrade"},
+    {"item": "sample-driver", "provider": "homebrew", "type": "cask", "kind": "installer-password", "label": "sample-driver needs its installer", "reason": "installer-needs-person", "from": "1.0", "to": "1.1", "action": "Run the command in a terminal and enter your password when asked.", "command": "brew upgrade --cask sample-driver"},
+    {"item": "sample-notes", "provider": "mas", "type": "mas", "kind": "interactive-app-store", "label": "sample-notes needs the App Store", "reason": "interactive-required", "from": null, "to": null, "action": "Update it in the App Store, or run mas upgrade in a terminal.", "command": "mas upgrade"},
+    {"item": "sample-lib", "provider": "homebrew", "type": "formula", "kind": "failure", "label": "sample-lib did not upgrade", "reason": "exit:1", "from": "2.0.1", "to": "2.0.2", "action": "Run rig upgrade in a terminal, read the error, and tell Kitteth if it persists.", "command": "rig upgrade"}
+  ],
+  "completed": [
+    {"item": "sample-cli", "provider": "homebrew", "type": "formula", "from": "1.4.0", "to": "1.5.0"},
+    {"item": "sample-dependency", "provider": "homebrew", "type": "formula", "from": "3.1", "to": "3.2"},
+    {"item": "sample-browser", "provider": "homebrew", "type": "cask", "from": "120.0", "to": "121.0"},
+    {"item": "sample-runtime", "provider": "mise", "type": "mise", "from": null, "to": null}
+  ]
+}
+```
+
 ## Declare a schedule
 
 Rig uses a declared native job rather than implementing a scheduler:

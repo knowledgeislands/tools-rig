@@ -229,8 +229,8 @@ use_upgrade_fixture() {
   cat >"$executable" <<'SH'
 #!/usr/bin/env bash
 case "$*" in
-  'outdated --formula --quiet') printf 'alpha-fixture\n'; exit 0 ;;
-  'outdated --cask --quiet') exit 0 ;;
+  'outdated --formula --verbose') printf 'alpha-fixture\n'; exit 0 ;;
+  'outdated --cask --greedy-auto-updates --verbose') exit 0 ;;
 esac
 printf '%s\n' "$*" >>"$CONTRACT_PROVIDER_LOG"
 case "$*" in

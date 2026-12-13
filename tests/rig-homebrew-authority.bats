@@ -11,8 +11,8 @@ setup() {
   rig_test_provider brew
   rig_test_provider_response brew 'install --formula example/alpha' 0 -
   rig_test_provider_response brew 'upgrade --formula example/alpha' 0 -
-  rig_test_provider_response brew 'outdated --formula --quiet' 0 'example/alpha'
-  rig_test_provider_response brew 'outdated --cask --quiet' 0 -
+  rig_test_provider_response brew 'outdated --formula --verbose' 0 'example/alpha'
+  rig_test_provider_response brew 'outdated --cask --greedy-auto-updates --verbose' 0 -
   printf '%s\n' \
     '[rig]' 'schema = 1' 'default-profile = "default"' \
     '[category.core]' 'name = "Core"' 'purpose = "Core tools"' \
