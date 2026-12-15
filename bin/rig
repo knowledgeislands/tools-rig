@@ -18141,6 +18141,69 @@ rig_lifecycle_requires_person() {
   [ "$RIG_VALUE" = mas ]
 }
 
+# Reads `mas outdated` once per run into RIG_MAS_OUTDATED_ROWS (id, from, to
+# per line) and RIG_MAS_OUTDATED_STATE (ok or failed). Later calls reuse it.
+rig_mas_outdated() {
+  local executable text line id from to
+
+  executable=$1
+  [ -z "${RIG_MAS_OUTDATED_STATE-}" ] || return 0
+  RIG_MAS_OUTDATED_ROWS=
+  if ! text=$("$executable" outdated </dev/null 2>/dev/null); then
+    RIG_MAS_OUTDATED_STATE=failed
+    return 0
+  fi
+  RIG_MAS_OUTDATED_STATE=ok
+  while IFS= read -r line; do
+    [[ "$line" =~ ^[[:space:]]*([0-9]+)[[:space:]] ]] || continue
+    id=${BASH_REMATCH[1]}
+    from=
+    to=
+    if [[ "$line" =~ \(([^\(]*)[[:space:]]-\>[[:space:]]([^\)]*)\)[[:space:]]*$ ]]; then
+      from=${BASH_REMATCH[1]}
+      to=${BASH_REMATCH[2]}
+    fi
+    RIG_MAS_OUTDATED_ROWS="${RIG_MAS_OUTDATED_ROWS}${id}"$'\t'"${from}"$'\t'"${to}"$'\n'
+  done <<< "$text"
+}
+
+# Sets RIG_VER_FROM and RIG_VER_TO for one outdated App Store application.
+rig_mas_versions() {
+  local wanted row_id from to
+
+  wanted=$1
+  RIG_VER_FROM=
+  RIG_VER_TO=
+  while IFS=$'\t' read -r row_id from to; do
+    [ -n "$row_id" ] || continue
+    if [ "$row_id" = "$wanted" ]; then
+      RIG_VER_FROM=$from
+      RIG_VER_TO=$to
+      return 0
+    fi
+  done <<< "${RIG_MAS_OUTDATED_ROWS-}"
+  return 0
+}
+
+# Sets RIG_MAS_VERDICT for one App Store row: outdated, current, or unavailable.
+rig_mas_verdict() {
+  local executable locator row_id from to
+
+  executable=$1
+  locator=$2
+  RIG_MAS_VERDICT=unavailable
+  rig_mas_outdated "$executable"
+  [ "$RIG_MAS_OUTDATED_STATE" = ok ] || return 0
+  while IFS=$'\t' read -r row_id from to; do
+    [ -n "$row_id" ] || continue
+    if [ "$row_id" = "$locator" ]; then
+      RIG_MAS_VERDICT=outdated
+      return 0
+    fi
+  done <<< "$RIG_MAS_OUTDATED_ROWS"
+  RIG_MAS_VERDICT=current
+}
+
 rig_write_last_run_report() {
   local action status result detail summary rows state_home target staging observed
 
@@ -18437,6 +18500,8 @@ rig_run_lifecycle_tasks() {
   outdated_ready=0
   outdated_executable=
   RIG_UPGRADE_RECORDS=
+  RIG_MAS_OUTDATED_STATE=
+  RIG_MAS_OUTDATED_ROWS=
   touched_tools=$'\n'
   supported_total=0
   exit_code=0
@@ -18487,8 +18552,16 @@ rig_run_lifecycle_tasks() {
           # before anything else can overwrite RIG_VALUE.
           preflight_executable=$RIG_VALUE
           if [ "$RIG_UNATTENDED" -eq 1 ] && rig_lifecycle_requires_person "$provider" "$binding"; then
+            # Only an application the App Store lists as outdated waits for a
+            # person; a current one is not work, and a failed check is not a wait.
             RIG_LIFECYCLE_EXECUTABLES[$index]=-
-            RIG_LIFECYCLE_DETAILS[$index]=interactive-required
+            rig_get_value "$binding" locator || return 2
+            rig_mas_verdict "$preflight_executable" "$RIG_VALUE"
+            case "$RIG_MAS_VERDICT" in
+              outdated) RIG_LIFECYCLE_DETAILS[$index]=interactive-required ;;
+              current) RIG_LIFECYCLE_DETAILS[$index]=current ;;
+              *) RIG_LIFECYCLE_DETAILS[$index]=outdated-check-failed ;;
+            esac
             rig_progress_result skipped "$provider:$label"
           else
             RIG_LIFECYCLE_EXECUTABLES[$index]=$preflight_executable
@@ -18564,6 +18637,10 @@ rig_run_lifecycle_tasks() {
       row=$(printf '%s\t%s\tskipped\t%s' "$label" "$provider" "$detail")
       printf '%s\n' "$row"
       skipped=$((skipped + 1))
+    elif [ "$detail" = current ]; then
+      row=$(printf '%s\t%s\tskipped\tcurrent' "$label" "$provider")
+      printf '%s\n' "$row"
+      skipped=$((skipped + 1))
     elif [ -n "$detail" ]; then
       row=$(printf '%s\t%s\tunavailable\t%s' "$label" "$provider" "$detail")
       printf '%s\n' "$row"
@@ -18620,7 +18697,17 @@ rig_run_lifecycle_tasks() {
       row_type=$RIG_ROW_TYPE
       case "$row_type" in
         formula|cask) rig_homebrew_versions "$row_type" "$label"; ver_from=$RIG_VER_FROM; ver_to=$RIG_VER_TO ;;
+        mas)
+          if rig_get_value "$binding" locator; then
+            rig_mas_versions "$RIG_VALUE"; ver_from=$RIG_VER_FROM; ver_to=$RIG_VER_TO
+          fi ;;
       esac
+      # An App Store row waits only when the App Store lists it as outdated; one
+      # that is missing or whose check failed is reported but is not a wait.
+      if [ "$row_type" = mas ] && [ "$detail" != interactive-required ] && [[ "$row" == *$'\tunavailable\t'* ]]; then
+        index=$((index + 1))
+        continue
+      fi
       rig_record_upgrade_row "$row" "$row_type" "$ver_from" "$ver_to"
     fi
     index=$((index + 1))

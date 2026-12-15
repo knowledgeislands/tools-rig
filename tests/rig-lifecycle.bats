@@ -30,6 +30,7 @@ case "${0##*/}:$1" in
     esac
     exit 0 ;;
   brew:info) printf '[{"artifacts":[{"app":["Absent Fixture.app"]}]}]\n'; exit 0 ;;
+  mas:outdated) printf '497799835  Store App  (1.0 -> 2.0)\n'; exit 0 ;;
 esac
 printf '%s\t' "${0##*/}" >>"$RIG_TEST_LOG"
 printf '%s\n' "$*" >>"$RIG_TEST_LOG"
@@ -194,6 +195,10 @@ esac
 SCRIPT
   cat >"$FAKE_BIN/mas" <<'SCRIPT'
 #!/usr/bin/env bash
+if [ "$1" = outdated ]; then
+  printf '497799835  Store App  (1.0 -> 2.0)\n'
+  exit 0
+fi
 printf 'mas\t%s\n' "$*" >>"$RIG_TEST_LOG"
 case "$*" in
   'upgrade 497799835') exit 0 ;;
@@ -806,7 +811,7 @@ install.kind = "app"
 install.locator = "497799835"
 EOF
   mv "$BATS_TEST_TMPDIR/rig.toml.new" "$CONFIG_HOME/rig.toml"
-  printf '#!/bin/sh\nexit 0\n' >"$FAKE_BIN/mas"
+  printf '#!/bin/sh\n[ "$1" != outdated ] || printf "497799835  Store App  (1.0 -> 2.0)\\n"\nexit 0\n' >"$FAKE_BIN/mas"
   chmod +x "$FAKE_BIN/mas"
 
   run run_rig upgrade --unattended </dev/null
