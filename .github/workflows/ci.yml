@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       # The audit's Markdown gate runs rumdl through bunx.
       - uses: oven-sh/setup-bun@v2
-      # The released ki tag lives in .github/ki-version so that the
-      # update-ki-pin.yml receiver can propose its bump.
+      # The released ki tag lives in .github/ki-version; the tools-ki
+      # post-release script moves it locally after each ki release.
       - name: Read released KI pin
         run: |
           set -euo pipefail
