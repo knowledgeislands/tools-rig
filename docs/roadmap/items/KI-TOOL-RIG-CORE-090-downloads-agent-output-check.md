@@ -31,10 +31,6 @@ At capture `~/Downloads` on sol holds eight regular files and no symlinks, among
 - **In:** an information-only doctor line per regular file, or a count with the names, for non-symlink regular files directly in `~/Downloads`, skipping `.localized` and hidden files; symlinks are never reported; no change to the verdict, to the finding count or to the check coverage contract unless the owner decides otherwise; Bats tests with a fixture `HOME`; the user guide.
 - **Out:** moving, deleting or writing any file; the delivery rule's wording, which is `ki-repo` standard 4.4 (Gilder); a warning on files matched by bot-output conventions, until the owner says which conventions count.
 
-## Dependencies / blocks
-
-None.
-
 ## Discussion
 
 Open points for the owner:

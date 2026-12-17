@@ -43,10 +43,8 @@ On 13 December 2026 a stale mcporter daemon broke the calendar pull twice, so th
 - **Repair.** `rig upgrade` restarts each stale service after its tasks, attended or unattended, through the graceful unload that `rig apply` uses and a bootstrap of the installed plist, and `rig doctor` reports `stale` with action `run-rig-upgrade` while staying read-only. Scheduled jobs are untouched.
 - **Open.** A service started by a third-party supervisor, an observer for uv-installed tools such as Headroom, and a restart of a service that is only stale because its tool changed between runs by something other than Homebrew.
 
-## Dependencies / blocks
-
-None in this repository. The first consumer is PERSONAL-DOTFILES-UE-101 in the dotfiles repository, which needs this behaviour for the Headroom service to stay current.
-
 ## Discussion
+
+**Related records.** The first consumer is PERSONAL-DOTFILES-UE-101 in the dotfiles repository, which needs this behaviour for the Headroom service to stay current.
 
 Captured from the 30 October Headroom incident on `sol`; no source has been read for the restart path yet. Source revision at capture: `9297c9caeb23e77c1d6a02eafc38361104de8d5f`. Untriaged: adopt it under `ki-work next` and plan it under `ki-work plan`. The open design question is whether restart is the default for a linked running service or an opt-in per service.

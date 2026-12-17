@@ -34,10 +34,8 @@ The consumer is PERSONAL-DOTFILES-UE-115 in the dotfiles repository.
 - **In:** an optional host scope on `macos-defaults` settings, observed and applied through `defaults -currentHost`; a built-in power-settings resource for named `pmset` keys and a power source, observed without root through `pmset -g custom` and applied only under the attended sudo session; doctor findings for drift in both; specifications, tests and the user guide.
 - **Out:** sleep scheduling (`pmset repeat`), battery-only policy beyond the declared source, Lock Screen password settings that macOS does not expose to `defaults`, and any live apply on `sol` or `terra` during delivery.
 
-## Dependencies / blocks
-
-None in this repository. PERSONAL-DOTFILES-UE-115 waits on this to declare sol's settings.
-
 ## Discussion
+
+**Related records.** PERSONAL-DOTFILES-UE-115 waits on this to declare sol's settings.
 
 Untriaged: adopt under `ki-work next` and plan under `ki-work plan`. Planning settles which `pmset` keys to allow (at least `displaysleep`, `sleep` and `disksleep`), how a power source is named in the declaration, and whether the host scope is a field on the existing setting table or a separate provider. Source revision at capture: `9297c9caeb23e77c1d6a02eafc38361104de8d5f`.

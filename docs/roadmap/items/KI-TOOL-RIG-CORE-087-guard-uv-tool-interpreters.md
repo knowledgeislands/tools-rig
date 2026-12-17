@@ -39,11 +39,9 @@ How Rig handles uv tools today, at source revision `598a01deabb8dc2d49424a488abf
 - **In, to decide in planning:** whether managed-only becomes the default for every uv tool or an opt-in per tool or provider, and whether a tool may pin a Python version, as `headroom` needs 3.14 until torch ships cp315 wheels; whether `rig upgrade` should also check, before a Homebrew Python formula upgrade it drives, that no uv tool still links to it. Rig does not drive the removal seen here, and managed interpreters would make the check redundant, so it is likely out.
 - **Out:** repairing `claude-swap` or any live tool on `sol` or `terra` during delivery; restarting services after an upgrade, which is KI-TOOL-RIG-CORE-075; managing Homebrew's own cleanup or autoremove.
 
-## Dependencies / blocks
-
-None. KI-TOOL-RIG-CORE-075 is related through the same `headroom` tool but independent: it keeps a running service on the upgraded version, while this record keeps the tool's interpreter in place.
-
 ## Discussion
+
+**Related records.** KI-TOOL-RIG-CORE-075 is related through the same `headroom` tool but independent: it keeps a running service on the upgraded version, while this record keeps the tool's interpreter in place.
 
 Captured at Kris's request from Lupin (personal.summit), sent through Kitteth to Ferris (ki.tools) on 30 November 2026. It is a new record rather than an addition to KI-TOOL-RIG-CORE-075, whose scope is restarting a stale service process after `rig upgrade` advances its tool; a broken interpreter after a Homebrew change is a different failure, found by a different check, with a different fix. The three suggestions from the incident (doctor detection, managed Pythons, an upgrade guard) are one record because detection and prevention share the uv observation path and the guard is likely out. Untriaged: adopt it under `ki-work next` and plan it under `ki-work plan`.
 

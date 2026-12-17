@@ -31,10 +31,8 @@ At source revision `943d60d`, the skill upgrade runs `"$executable" update NAME 
 - **In:** recognising the skills CLI's "nothing matched" outcome on update, whether from its output or a check after the update that the skill is still in the inventory, and reporting it as a failed or unavailable upgrade naming the likely cause; Bats tests with a fake `skills` executable; the user guide.
 - **Out:** the scheduled job's missing `XDG_STATE_HOME`, which is a chezmoi declaration fix carried with KI-TOOL-RIG-CORE-088; skill version pins, which are KI-TOOL-RIG-CORE-088.
 
-## Dependencies / blocks
-
-None. Related to KI-TOOL-RIG-CORE-088, whose build found it.
-
 ## Discussion
+
+**Related records.** Related to KI-TOOL-RIG-CORE-088, whose build found it.
 
 Found by Ferris's (ki.tools) build of KI-TOOL-RIG-CORE-088 on 2 December 2026, while checking the environment Rig's scheduled jobs get after Loreward's blind review asked for it. Untriaged: adopt it under `ki-work next` and plan it under `ki-work plan`.

@@ -37,50 +37,31 @@ The blind review of 18 November found, and the 070 review brief of 22 November r
 - In: validating both variables, falling back to the default with one warning when a value is not a whole number of zero or more (or, for the interval, of one or more); Bats cases for the fallback; the guide, specification, manual page and changelog lines on the variables; one attended check of the wait against a real prompt, recorded here.
 - Out: telling a declined prompt from an unanswered one; KI-TOOL-RIG-CORE-069's dynamic-type setter error; any change to which application handles a file; a release, which is Kris's.
 
-## Current state
+## Pull
 
-070 is on `main` and shipped in v0.8.0. Both variables are used unchecked. No attended apply has yet raised the real prompt with 070's wait in place.
+### Approach
 
-## Steps
+In `rig_default_application_confirmed` (`src/rig/29-default-applications.bash`), validate `RIG_HANDLER_CONFIRMATION_TIMEOUT` and `RIG_HANDLER_CONFIRMATION_INTERVAL`: a value that is not a whole number in range falls back to the default (120 at a terminal or 0 unattended for the timeout, 2 for the interval) with one `rig:` warning naming the variable. Reassemble `bin/rig`. Say in the guide, the orchestration specification, the manual page and the changelog that an out-of-range value falls back to the default. Then, at the next attended handler change on either Mac, with Kris at the terminal, run `rig apply --target default-application:ID` and record in the Review whether an accepted prompt was recorded as applied; this is Kris's act, and the record waits for it before review. The attended check must not be forced by changing a live handler just to raise the prompt.
 
-- [ ] Validate `RIG_HANDLER_CONFIRMATION_TIMEOUT` and `RIG_HANDLER_CONFIRMATION_INTERVAL` in `rig_default_application_confirmed`: a value that is not a whole number in range falls back to the default (120 at a terminal or 0 unattended for the timeout, 2 for the interval) with one `rig:` warning naming the variable.
-- [ ] Add Bats cases in `tests/rig-default-applications.bats` for `2m`, `1.5`, an empty string and a negative timeout, and for a zero or non-numeric interval, each finishing within the budget.
-- [ ] Say in the guide, specification, manual page and changelog that a value outside the range falls back to the default.
-- [ ] At the next attended handler change on either Mac, with Kris at the terminal, run `rig apply --target default-application:ID` and record here whether an accepted prompt was recorded as applied on that run. This is Kris's act; the record waits for it before review.
+### Acceptance
 
-## Files touched
+`bats tests/rig-default-applications.bats </dev/null` passes, with new cases for `2m`, `1.5`, an empty string and a negative timeout and for a zero or non-numeric interval, each finishing within its budget. `scripts/assemble-rig --check`, `shellcheck` and `bash -n` over the changed module and `bin/rig` pass. The attended check is recorded in the Review with its date, the Mac and the outcome.
 
-- `src/rig/29-default-applications.bash`, then `bin/rig` reassembled.
-- `tests/rig-default-applications.bats`.
-- `docs/guides/user/default-applications.md`, `docs/specs/orchestration.md`, `man/rig.1`, `CHANGELOG.md`.
+### Dependencies
 
-## Verify
+None for the validation. KI-TOOL-RIG-CORE-070 is on `main` and shipped in v0.8.0. The attended check needs Kris at a Mac with a handler to change.
 
-- `bats tests/rig-default-applications.bats </dev/null` passes, including the new fallback cases, none of which waits longer than its budget.
-- `scripts/assemble-rig --check`, `shellcheck` and `bash -n` over the changed module and `bin/rig` pass.
-- The attended check is recorded in this record's Review with the date, the Mac and the outcome.
+### Open questions
 
-## Dependencies / blocks
+None blocks the first step.
 
-None for the validation. The attended check needs Kris at a Mac with a handler to change; it must not be forced by changing a live handler just to raise the prompt.
+### Repositories
 
-## Documentation impact
+tools-rig.
 
-### Decision Records
+### Package
 
-None: this enforces the range 070 already documented.
-
-### Specifications
-
-`docs/specs/orchestration.md`: the default-applications paragraph gains the fallback for an out-of-range value.
-
-### Guides
-
-`docs/guides/user/default-applications.md`: one sentence on the fallback.
-
-### Roadmap
-
-None.
+Held by `repo/tools-rig`.
 
 ## Discussion
 
