@@ -6,12 +6,13 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: obsolete
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-30T22:45:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-19T12:00:00Z
 ---
 
 # KI-TOOL-RIG-CORE-087: Guard uv tool interpreters
@@ -38,6 +39,10 @@ How Rig handles uv tools today, at source revision `598a01deabb8dc2d49424a488abf
 - **In:** a doctor finding, owner `uv`, for a selected uv tool whose environment's interpreter is missing, distinct from `missing` and naming the reinstall as its action; a way for Rig to install uv tools against uv-managed Pythons rather than Homebrew's, such as `UV_PYTHON_PREFERENCE=only-managed` in uv's invocation environment or a per-tool interpreter declaration; making `rig apply` repair, not merely re-request, a tool in that state; specification, Bats tests with a fake `uv`, and the user guide.
 - **In, to decide in planning:** whether managed-only becomes the default for every uv tool or an opt-in per tool or provider, and whether a tool may pin a Python version, as `headroom` needs 3.14 until torch ships cp315 wheels; whether `rig upgrade` should also check, before a Homebrew Python formula upgrade it drives, that no uv tool still links to it. Rig does not drive the removal seen here, and managed interpreters would make the check redundant, so it is likely out.
 - **Out:** repairing `claude-swap` or any live tool on `sol` or `terra` during delivery; restarting services after an upgrade, which is KI-TOOL-RIG-CORE-075; managing Homebrew's own cleanup or autoremove.
+
+## Cancelled
+
+Closed on 19 December 2026 by Ferris as already delivered: Hob Terra recorded it done on main on 13 December 2026 (BREW-DAILY a) and the CHANGELOG carries it: uv tools install with `--python-preference only-managed` by default, a declaration may pin a Python or opt out, `rig doctor` reports a missing interpreter as `drifted (interpreter-missing)` and `rig apply` and `rig upgrade` reinstall it. It was never worked through a pulled record or a review packet, so nothing here is an acceptance by Kris; he can reopen it. Outstanding: none; the upgrade-time Homebrew Python guard stays out, as the record decided.
 
 ## Discussion
 
