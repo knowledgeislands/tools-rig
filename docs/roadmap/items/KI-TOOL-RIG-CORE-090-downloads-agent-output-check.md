@@ -22,7 +22,7 @@ ki-updated-at: 2026-12-06T12:00:00Z
 
 ## Context
 
-Kris decided on 6 December 2026 (DELIVER-OUT a) that files finished for him go in the OneDrive source store's `-/` folder, with at most a symlink in `~/Downloads`, and that every decision lands as a rubric item. `ki repo audit` audits one repository and cannot reach `~/Downloads`, so this check belongs to the workstation surface, `rig doctor`. The tidiness items for `+/` and `-/` are drafted for Gilder in `ki-repo`'s WORK family, and need no tools-ki code.
+Kris decided that files finished for him go in the OneDrive source store's `-/` folder, with at most a symlink in `~/Downloads`, and that every decision lands as a rubric item. `ki repo audit` audits one repository and cannot reach `~/Downloads`, so this check belongs to the workstation surface, `rig doctor`. The tidiness items for `+/` and `-/` are drafted for Gilder in `ki-repo`'s WORK family, and need no tools-ki code.
 
 At capture `~/Downloads` on sol holds eight regular files and no symlinks, among them Kris's own downloads, so attribution to an agent is not reliable.
 

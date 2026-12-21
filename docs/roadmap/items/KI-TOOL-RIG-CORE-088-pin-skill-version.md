@@ -99,6 +99,6 @@ Delivered a `version` field for `skills-cli` skills with lock-based observation,
 
 ## Discussion
 
-Captured at Kris's request, passed by Kitteth on 1 December 2026 and handed to Ferris (ki.tools) by Hob Sol on 2 December 2026: Rig should be able to pin a skill to a particular version, as a feature in its own right. Kris asked for a record and a build. Once a release is ready, Hob Sol does `sol`'s apply and Hob Terra does `terra`'s. Untriaged: adopt it under `ki-work next` and plan it under `ki-work plan`.
+Captured at Kris's request: Rig should be able to pin a skill to a particular version, as a feature in its own right. Kris asked for a record and a build. Once a release is ready, Hob Sol does `sol`'s apply and Hob Terra does `terra`'s. Untriaged: adopt it under `ki-work next` and plan it under `ki-work plan`.
 
-Adopted and planned to Ready on 2 December 2026 by Ferris's background run, on Kris's request for a record and a build as relayed by Ferris; the build proceeds on branch `ferris/skill-version-pin`, and the plan decisions above are open to Kris at review.
+Adopted and planned to Ready; the build proceeds on branch `ferris/skill-version-pin`, and the plan decisions above are open to Kris at review.

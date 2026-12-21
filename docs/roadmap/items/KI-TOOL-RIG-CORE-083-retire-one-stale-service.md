@@ -22,7 +22,7 @@ A person can retire one stale service or scheduled job on a Mac, including one t
 
 ## Context
 
-Two asks describe the same fault. RIG-RETIRE-ONE (31 October 2026, at Kris's request): retiring one switched-off service, Paperclip's leftover launch file on terra, meant reconciling all eight live services at once; the ask is a way to retire one stale resource on its own. RIG-RETIRE (7 November 2026, from household-sol): Rig cannot retire a job that leaves a Mac's profile, so each job moved to another Mac is unloaded by hand. Kris agreed the capture on 24 November 2026: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (RIG-RETIRE-ONE). Original ask: [the Mac Studio setup discussions](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/discussions.md), RIG-ASKS.
+Two asks describe the same fault. RIG-RETIRE-ONE: retiring one switched-off service, Paperclip's leftover launch file on terra, meant reconciling all eight live services at once; the ask is a way to retire one stale resource on its own. RIG-RETIRE (from household-sol): Rig cannot retire a job that leaves a Mac's profile, so each job moved to another Mac is unloaded by hand. Source: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (RIG-RETIRE-ONE). Original ask: [the Mac Studio setup discussions](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/discussions.md), RIG-ASKS.
 
 ## Boundary
 

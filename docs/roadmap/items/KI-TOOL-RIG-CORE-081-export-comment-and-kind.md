@@ -23,7 +23,7 @@ ki-updated-at: 2026-12-03T03:56:00Z
 
 ## Context
 
-Kris chose this on 20 October 2026 for the Rig site's tool table (RIG-COMMENT-KIND). The publishing specification still exports `rationale` and excludes provider and installation fields, and publication v1 forbids silently removing a field. The Rig site already renders `comment` and will read the new fields once shipped; its half is carried by personal.site-rig. Kris agreed the capture on 24 November 2026: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (RIG-INTAKE), and the [rig-intake report](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/setup/rig-intake.report.md). Original line: [the Mac Studio setup messages](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/messages.md), 20 October.
+Kris chose this for the Rig site's tool table (RIG-COMMENT-KIND). The publishing specification still exports `rationale` and excludes provider and installation fields, and publication v1 forbids silently removing a field. The Rig site already renders `comment` and will read the new fields once shipped; its half is carried by personal.site-rig. Source: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (RIG-INTAKE), and the [rig-intake report](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/setup/rig-intake.report.md). Original line: [the Mac Studio setup messages](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/messages.md), 20 October.
 
 ## Boundary
 
@@ -32,7 +32,7 @@ Kris chose this on 20 October 2026 for the Rig site's tool table (RIG-COMMENT-KI
 
 ## Cancelled
 
-Merged into KI-TOOL-RIG-CORE-084, which now carries the `comment` and `kind` fields, the provider and install-method export and the staged deprecation of `rationale` in one versioned publication contract change. Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review.
+Merged into KI-TOOL-RIG-CORE-084, which now carries the `comment` and `kind` fields, the provider and install-method export and the staged deprecation of `rationale` in one versioned publication contract change.
 
 ## Discussion
 

@@ -31,7 +31,7 @@ The chezmoi work's [terra-nordvpn run](/Users/krisbrown/.local/state/ki/agents/c
 
 A [blind review](/Users/krisbrown/.local/state/ki/agents/chezmoi/nordvpn-review.report.md) found the anchor reasoning sound, conditionally. The installed `pf.conf(5)` confirms that a sub-anchor's relative calls resolve beneath it and that a wildcard visits only immediate children. That is strong evidence of a bypass while this template is active, but not proof of a connected Mac's call graph. The review also found that the strings do not prove the exclusion for every setting, the persistence after disconnect, or the actual exposure of the LAN or tailnet.
 
-Kris approved this record on 19 October 2026 at 23:13 BST (TERRA-NORDVPN a), [chezmoi decisions log](/Users/krisbrown/workspaces/knowledge-islands/ki-principal/+/_WORK/ki.chezmoi/decisions.md)): the fix lies in Rig.
+Approved: the fix lies in Rig ([chezmoi decisions log](/Users/krisbrown/workspaces/knowledge-islands/ki-principal/+/_WORK/ki.chezmoi/decisions.md)).
 
 Today Rig cannot see the bypass:
 
@@ -164,7 +164,7 @@ The three blocks pass `zsh -n`, as do N's and R's root scripts. None has been ru
 
 Planning raises these three. They are answered before the gate; none blocks the attended check.
 
-**PLAN068, parked, for Kris through Loreward** (ki.tools reset map, [4.2](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#42-the-rig-lane-11), 26 November 2026): the three are one question, how this record reaches Ready, parked until Kris's attended NordVPN check on terra is scheduled. Two of its three parts, PLAN068-UNPRIV and PLAN068-READY, were never blind-reviewed, so the question is split and reviewed before it goes to Kris. The attended check is this record's precondition, its Gate step; sol's NordVPN and firewall reports from the retired `ki agent` run state fold into Context before that state is deleted (ki.tools' Retired `ki agent` run state (12)).
+**PLAN068, parked, for Kris through Loreward** (ki.tools reset map, [4.2](https://github.com/krisb/ki-cairn-store/blob/d28c5faeca6ddcf069354dea49e8a645a37d7efb/work/ki/ki.tools/13-reset-map.change.md#42-the-rig-lane-11)): the three are one question, how this record reaches Ready, parked until Kris's attended NordVPN check on terra is scheduled. Two of its three parts, PLAN068-UNPRIV and PLAN068-READY, were never blind-reviewed, so the question is split and reviewed before it goes to Kris. The attended check is this record's precondition, its Gate step; sol's NordVPN and firewall reports from the retired `ki agent` run state fold into Context before that state is deleted (ki.tools' Retired `ki agent` run state (12)).
 
 - **PLAN068-VERIFY-GRANT.** Should an explicit `apply --sudo` take the grant to verify a present `macos-pf` firewall? Recommended a), confidence high: otherwise the attended apply never reaches the new root check on a correct-looking Mac, which is exactly where the bypass hides; plain `apply` stays promptless. b) keeps today's rule and adds the root check only after a repair.
 - **PLAN068-UNPRIV.** The Goal says doctor reports unknown, not healthy, without privilege. Should that change the observation from `present` to `unknown`? Recommended a), confidence medium: keep `present` with `kernel-rules-unverified` and make its meaning explicit, because `unknown` would make every firewall a permanent doctor finding on every Mac and drown the signal. b) report `unknown` with `kernel-rules-unverified`, and accept that permanent finding.
@@ -186,10 +186,8 @@ Open question moved here from ki.tools' Tool adoptions (14) when ki.tools was re
 
 **PLAN068: how does KI-TOOL-RIG-CORE-068 reach Ready?**
 
-This record stays in draft until Kris's attended NordVPN check on terra has run; approving it to Ready stays with Kris. Its three parts are open points here, answered before the gate and none blocking the check, in full under [Queries](#queries): PLAN068-VERIFY-GRANT, whether `apply --sudo` takes the grant to verify a present `macos-pf` firewall (a, high); PLAN068-UNPRIV, whether an unprivileged doctor keeps `present` with `kernel-rules-unverified` (a, medium); PLAN068-READY, approving the plan to Ready with implementation gated on the check (a, medium). The two medium parts are blind-reviewed before they go to Kris. Decided by Loreward, 6 December 2026, at Kris's request to clear the Outbox.
+This record stays in draft until Kris's attended NordVPN check on terra has run; approving it to Ready stays with Kris. Its three parts are open points here, answered before the gate and none blocking the check, in full under [Queries](#queries): PLAN068-VERIFY-GRANT, whether `apply --sudo` takes the grant to verify a present `macos-pf` firewall (a, high); PLAN068-UNPRIV, whether an unprivileged doctor keeps `present` with `kernel-rules-unverified` (a, medium); PLAN068-READY, approving the plan to Ready with implementation gated on the check (a, medium). The two medium parts are blind-reviewed before they go to Kris.
 
 Benefit: medium · Cascade: contained · Confidence: medium (blind review, then the attended check) · Waits on: the attended check being scheduled
 
-Decided overnight, 3 December 2026, under Kris's overnight grant, after a blind review: moved from `now` to `next`. It is a draft, not ready to start, and `now` holds work in flight. If its attended check is never scheduled, it leaves the roadmap instead.
-
-Moved to next on Kris's word, 3 December 2026 (RIG-NEXT, REGROUP-BATCH, through Loreward).
+Moved from `now` to `next`. It is a draft, not ready to start, and `now` holds work in flight. If its attended check is never scheduled, it leaves the roadmap instead.

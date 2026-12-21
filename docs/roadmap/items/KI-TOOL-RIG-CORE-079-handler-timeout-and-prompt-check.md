@@ -26,7 +26,7 @@ A mistyped handler-confirmation setting can no longer make an attended `rig appl
 
 ## Context
 
-Kris accepted KI-TOOL-RIG-CORE-070 under ACCEPT-THREE a on Orca item 153, 22 November 2026: "Accept, with the follow-up". The decision is recorded in the Cairn store's ki.summit change document `work/ki/ki.summit/20-ki-sop-main-legacy.change.md`, section 4.2. This record is that follow-up.
+KI-TOOL-RIG-CORE-070 was accepted with a follow-up. This record is that follow-up.
 
 The blind review of 18 November found, and the 070 review brief of 22 November reproduced, that `rig_default_application_confirmed` in `src/rig/29-default-applications.bash` never checks that `RIG_HANDLER_CONFIRMATION_TIMEOUT` is a whole number. A value such as `2m` or `1.5` makes the `[ ... -le 0 ]` and `[ ... -ge ... ]` tests error out quietly, neither branch returns, and an attended apply polls until it is interrupted. `RIG_HANDLER_CONFIRMATION_INTERVAL` is read the same way. Neither variable is set in the dotfiles, the shell or Rig's configuration today, so the defect cannot trigger now.
 

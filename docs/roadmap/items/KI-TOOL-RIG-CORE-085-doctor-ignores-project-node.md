@@ -22,7 +22,7 @@ ki-updated-at: 2026-12-03T07:19:08Z
 
 ## Context
 
-Seen in household-terra's package sweep on 3 November 2026 (DOCTOR-NODE-PIN): `rig doctor`, run from inside a repository whose `mise.toml` pins its own Node, reports the npm globals as missing. Not yet diagnosed; the likely cause is that observation resolves `npm` through the working directory's mise pin rather than the global Node. Kris agreed the capture on 24 November 2026: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (DOCTOR-NODE-PIN). Original line: [the Mac Studio setup messages](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/messages.md), 3 November.
+Seen in household-terra's package sweep on 3 November 2026 (DOCTOR-NODE-PIN): `rig doctor`, run from inside a repository whose `mise.toml` pins its own Node, reports the npm globals as missing. Not yet diagnosed; the likely cause is that observation resolves `npm` through the working directory's mise pin rather than the global Node. Source: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (DOCTOR-NODE-PIN). Original line: [the Mac Studio setup messages](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/messages.md), 3 November.
 
 ## Boundary
 
