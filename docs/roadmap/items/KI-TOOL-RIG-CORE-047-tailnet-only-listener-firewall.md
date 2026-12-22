@@ -6,17 +6,13 @@ ki-theme: rig
 ki-size: s
 ki-assignee: owner
 ki-kind: deliver
-ki-horizon: hold
-ki-hold:
-  reason: waiting-for
-  condition: sol's attended firewall pass with the narrowed addresses
-  review: 2027-01-04
-ki-status: ready
+ki-status: cancelled
+ki-resolution: obsolete
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 39499cd6566b2fa02f9c66476eda53f052ccb351
 ki-created-at: 2026-10-13T22:48:41Z
-ki-updated-at: 2026-12-17T19:00:00Z
+ki-updated-at: 2026-12-22T20:30:00Z
 ---
 
 # KI-TOOL-RIG-CORE-047: Tailnet-Only Listener Firewall
@@ -188,7 +184,7 @@ This proves on `sol` what the `terra` rehearsal left open: `rig apply --sudo` it
 
 **Follow-up, not delivered here: NordVPN on `terra`.** `terra`'s interaction with NordVPN is still open. A separate read-only run checked it and found the same bypass from the helper's template, and KI-TOOL-RIG-CORE-068 (pruned; see Git history) now owns detecting it.
 
-### Terra re-apply completed, 24 October 2026
+#### Terra re-apply completed, 24 October 2026
 
 - **terra half: attended re-apply, recovery rehearsal and post-apply controls done.** Kris launched `/bin/bash ~/.local/state/ki/agents/chezmoi/firewall-auto-5.sh` at 13:59 BST. The [v5 run log](</Users/krisbrown/.local/state/ki/agents/chezmoi/firewall-auto-run.3i7erwsz/run.log>) records exact original-byte and live-rule restoration in the rehearsal, followed by fresh controls, the apply and its confirmation at 14:01:22 BST, ending `FIREWALL APPLIED`. The apply recovery snapshot is `/var/root/rig-firewall-v5/run.W63pqs`; the separate successful rehearsal snapshot is `/var/root/rig-firewall-v5/run.Z59koV`. Keep both for console recovery.
 - **Independent post-apply evidence:** the supervisor reports fresh probes from sol at 14:03 BST: tailnet SSH answers `terra`, tailnet TCP 22 and 5900 are open, LAN TCP 22 is open and LAN TCP 5900 times out. The wrapper log also records fresh IPv4 and IPv6 SSH, TCP 5900 and authenticated RFB security negotiation controls. A port probe or security negotiation is not a completed desktop login; this entry does not claim a new interactive Screen Sharing session or a new restart test.
@@ -257,6 +253,10 @@ tools-rig.
 ### Package
 
 Held by `owner`.
+
+## Cancelled
+
+Cancelled on 22 December 2026 at Kris's word: sol only ever sits at his home, so it needs no tailnet-only Screen Sharing restriction, and he suspects the firewall work may have played a part in the trouble that led to sol's rebuild on 20 December. The remaining work was sol's attended firewall pass, which will not happen. Rig's firewall support stays in the code. Terra keeps the restriction it already has, Screen Sharing on loopback and the tailnet only, until Kris decides otherwise. Outstanding: none.
 
 ## Discussion
 
