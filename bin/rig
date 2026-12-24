@@ -17984,7 +17984,7 @@ rig_execute_lifecycle_task() {
 
 # Homebrew's own outdated lists, read once per upgrade so Rig plans and runs only
 # what is really outdated. Casks include the self-updating ones Homebrew would
-# otherwise hide (BREW-ALL a). rig_homebrew_outdated sets RIG_OUTDATED_FORMULAE and
+# otherwise hide. rig_homebrew_outdated sets RIG_OUTDATED_FORMULAE and
 # RIG_OUTDATED_CASKS (names) and RIG_OUTDATED_FORMULA_ROWS and RIG_OUTDATED_CASK_ROWS
 # (name, installed and current version, tab separated, one per line).
 rig_homebrew_parse_outdated() {
@@ -18063,7 +18063,7 @@ rig_homebrew_listed() {
 }
 
 # A cask is never upgraded under a person's open app, and never when its own
-# installer would ask for a password: both wait for the person (BREW-DAILY a).
+# installer would ask for a password: both wait for the person.
 # Prints the reason, or nothing when the upgrade may run.
 rig_cask_waiting_reason() {
   local executable token info app pattern
@@ -18241,7 +18241,7 @@ rig_write_last_run_report() {
   return 0
 }
 
-# One record per upgrade row that completed or could not (BREW-ALL a), kept as
+# One record per upgrade row that completed or could not, kept as
 # unit-separated fields: item, provider, type, result, reason, from, to.
 rig_record_upgrade_row() {
   local row label provider result detail type from to rest sep
@@ -18282,7 +18282,7 @@ rig_lifecycle_row_type() {
 }
 
 # A self-updating cask Homebrew lists as outdated is upgraded like any other
-# cask when nothing blocks it (BREW-ALL a).
+# cask when nothing blocks it.
 rig_lifecycle_greedy_outdated() {
   local action provider binding ready kind locator
 
