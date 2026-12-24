@@ -47,3 +47,7 @@ The helper also points the built-in macOS application inventory at an empty test
 Run the complete local gate in [Develop Rig](docs/guides/developer/_index.md#verify-the-repository) before committing; keep that guide as the single command list.
 
 Never reproduce a destructive Rig defect by applying against the live workstation, even with every sandbox variable set. Rig manages the machine you are working on, and an apply that escapes its sandbox by one unset variable unloads that machine's running services. A defect that retires, unloads, or deletes is reproduced by a test under `tests/`, or by a throwaway catalogue whose declarations name nothing the machine owns — never by running the failing scenario against the real estate to watch it fail. A sandbox is not proof of containment, since a leak path may exist that was never isolated.
+
+## Working contract
+
+- Develop `tools-rig` only in a linked worktree. Under `ki-git`, fast-forward verified changes into the primary `main` checkout so every session runs committed code.
