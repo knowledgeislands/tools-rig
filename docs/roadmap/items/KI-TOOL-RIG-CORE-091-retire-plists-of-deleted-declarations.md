@@ -1,12 +1,14 @@
 ---
 ki-id: KI-TOOL-RIG-CORE-091
 ki-area: CORE
-title: Retire plists of deleted declarations
+title: Retire deleted-declaration plists
 ki-project: rig-hardening
 ki-priority: medium
 ki-size: s
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-RIG-CORE-083
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
@@ -28,6 +30,10 @@ A clean-out of the Harbour jobs found that Rig does not retire a launchd plist w
 
 - **In:** finding plists Rig rendered whose declarations no longer exist, from Rig's own state or a marker in the plist, never by guessing from names; retiring them on apply, with `rig status` or `rig doctor` reporting them first; Bats tests under the isolation helper only.
 - **Out:** plists Rig did not render; system-domain jobs, which keep their attended grant; reproducing the defect against a live workstation.
+
+## Cancelled
+
+Merged into KI-TOOL-RIG-CORE-083, which carries the same fault from household-sol (RIG-RETIRE) and now holds this record's evidence, boundary and open points.
 
 ## Discussion
 

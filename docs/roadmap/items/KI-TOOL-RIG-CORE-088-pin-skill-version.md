@@ -9,13 +9,12 @@ ki-component: orchestration
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
-ki-horizon: now
-ki-status: awaiting-review
+ki-status: done
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: 4e97b4b66bf49a34055201b581e8a5584ad3e275
 ki-created-at: 2026-12-02T06:30:00Z
-ki-updated-at: 2026-12-03T09:22:03Z
+ki-updated-at: 2026-12-26T20:20:00Z
 ---
 
 # KI-TOOL-RIG-CORE-088: Pin skill versions
@@ -91,8 +90,14 @@ Every command in [Develop Rig](../../guides/developer/_index.md#verify-the-repos
 
 The goal holds: a pinned skill installs at its ref, observes `present` at it, is not reinstalled by apply and is left alone by upgrade, and doctor and `show` disclose the pin. Scope stayed within the plan; the one broadening, observe-first apply for unpinned skills, was decided in planning and is named above. Regression risk is low and covered: unpinned observation is unchanged when the lock is absent, the existing skills, history and isolation suites pass, and the lock is read without invoking anything. Ready for acceptance subject to Kris's view on the two behaviour changes above and on the chezmoi environment fix for scheduled jobs.
 
+## Done
+
+Accepted on the review packet above.
+
 ## Discussion
 
 Captured at Kris's request: Rig should be able to pin a skill to a particular version, as a feature in its own right. Kris asked for a record and a build. Once a release is ready, Hob Sol does `sol`'s apply and Hob Terra does `terra`'s. Untriaged: adopt it under `ki-work next` and plan it under `ki-work plan`.
 
 Adopted and planned to Ready; the build proceeds on branch `ferris/skill-version-pin`, and the plan decisions above are open to Kris at review.
+
+26 December 2026: accepted under Kris's roadmap-tidy order. The scheduled-job concern is settled: chezmoi's `scheduled-job.rig-update` now sets `XDG_STATE_HOME`, and the Rig-side report of an empty skill update is KI-TOOL-RIG-CORE-089.

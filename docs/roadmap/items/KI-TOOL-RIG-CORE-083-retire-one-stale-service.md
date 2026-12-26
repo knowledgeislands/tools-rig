@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-RIG-CORE-083
 ki-area: CORE
-title: Retire one stale service
+title: Retire stale launchd jobs
 ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
@@ -11,24 +11,36 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-26T20:20:00Z
 ---
 
-# KI-TOOL-RIG-CORE-083: Retire one stale service
+# KI-TOOL-RIG-CORE-083: Retire stale launchd jobs
 
 ## Goal
 
-A person can retire one stale service or scheduled job on a Mac, including one that has left the Mac's profile, without reconciling every live service at once.
+Rig retires a launchd service or scheduled job that is no longer declared for this Mac, whether its declaration left the Mac's profile or was deleted from the configuration: `rig apply` unloads it and removes the plist it rendered, so a retired job leaves nothing on disk, and a person can retire one such job on its own without reconciling every live service at once.
 
 ## Context
 
-Two asks describe the same fault. RIG-RETIRE-ONE: retiring one switched-off service, Paperclip's leftover launch file on terra, meant reconciling all eight live services at once; the ask is a way to retire one stale resource on its own. RIG-RETIRE (from household-sol): Rig cannot retire a job that leaves a Mac's profile, so each job moved to another Mac is unloaded by hand. Source: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (RIG-RETIRE-ONE). Original ask: [the Mac Studio setup discussions](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/discussions.md), RIG-ASKS.
+Three reports describe the same fault:
+
+- **RIG-RETIRE-ONE.** Retiring one switched-off service, Paperclip's leftover launch file on terra, meant reconciling all eight live services at once; the ask is a way to retire one stale resource on its own.
+- **RIG-RETIRE** (from household-sol). Rig cannot retire a job that leaves a Mac's profile, so each job moved to another Mac is unloaded by hand.
+- **Deleted declarations** (26 December 2026). A clean-out of the Harbour jobs found that a launchd job whose declaration has been deleted keeps its plist in `~/Library/LaunchAgents`. Rig already retires resources it owns during apply, so the gap is in how it finds a resource whose declaration is gone rather than one marked for retirement.
+
+Source for the first two: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (RIG-RETIRE-ONE). Original ask: [the Mac Studio setup discussions](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/discussions.md), RIG-ASKS.
 
 ## Boundary
 
-- **In:** selecting one service or scheduled job for retirement, including one no longer declared for this host; unloading it and removing its rendered launch file; specification and tests in disposable state.
-- **Out:** reloading unchanged agents, which KI-TOOL-RIG-CORE-077 owns; removing applications or their data; host-specific software retirement, held as the KI-TOOL-RIG-CORE-074 idea.
+- **In:** finding plists Rig rendered whose declarations no longer exist for this host, from Rig's own state or a marker in the plist, never by guessing from names; retiring them on apply, with `rig status` or `rig doctor` reporting them first; selecting one service or scheduled job for retirement on its own; unloading it and removing its rendered launch file; specification, and Bats tests under the isolation helper only.
+- **Out:** plists Rig did not render; system-domain jobs, which keep their attended grant; reloading unchanged agents, which KI-TOOL-RIG-CORE-077 owns; removing applications or their data; host-specific software retirement, held as the KI-TOOL-RIG-CORE-074 idea; reproducing the defect against a live workstation.
 
 ## Discussion
 
-Planning settles whether this is a targeted `rig remove` or a removal tracked from apply history when a job leaves the profile. Captured as triage for Kris to adopt or cancel.
+Open points for planning:
+
+- How Rig recognises a plist as its own once the declaration is gone: recorded state, or an ownership key written into each rendered plist. Every rendered plist already opens with a comment naming Rig and its declaration, under [RIG-ORCH-023](../../specs/orchestration.md#rig-orch-023--built-in-macos-resource-adapters).
+- Whether apply retires such a job without a prompt, or reports it and retires it only when asked.
+- Whether the single-job retirement is a targeted `rig remove` or a removal tracked from apply history when a job leaves the profile.
+
+KI-TOOL-RIG-CORE-091, the deleted-declaration report, was merged here on 26 December 2026: it is the same fault as RIG-RETIRE, and one design for recognising Rig's own orphaned plists serves both. Captured as triage for Kris to adopt or cancel.
