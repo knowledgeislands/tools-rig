@@ -57,9 +57,7 @@ Open step: sol attended pass with narrowed addresses, then close. It needs Kris 
 
 Delivered within the approved boundary from baseline `39499cd6566b2fa02f9c66476eda53f052ccb351`, using fixtures only. Rig now accepts a `[firewall.ID]` declaration with the built-in `macos-pf` provider. It renders a `com.apple/LOCATOR` child anchor and a system LaunchDaemon, observes them without privilege, applies and retires them only under `apply --sudo`, and leaves `/etc/pf.conf`, the application firewall and other anchors alone. Proposed [ADR-KI-TOOL-RIG-009](../../decisions/ADR-KI-TOOL-RIG-009-system-domain-resources-under-an-attended-grant.md) records the system-domain decision.
 
-Excluded, as the approval requires: no personal declaration, no `rig apply` on `terra` or `sol`, no live pf, `sudo` or `launchctl` operation, and no acceptance, pruning or release. The live acceptance checks in [Verify](#delivery-steps-files-and-verification-as-built) are withheld for Kris's separate approval.
-
-### Change Summary
+Excluded, as the approval requires: no personal declaration, no `rig apply` on `terra` or `sol`, no live pf, `sudo` or `launchctl` operation, and no acceptance, pruning or release. The live acceptance checks in [Verify](#delivery-steps-files-and-verification-as-built) are withheld for Kris's separate approval. Proposed learning route: none automatically. If live acceptance shows `pfctl` displays rules differently from the fixture, adjust the normalisation in a follow-up record rather than widening this one.
 
 - **New module** `src/rig/29-firewall.bash`: validation, rendering, unprivileged observation, preflight, apply, retirement, dry-run projection and explanation. Assembled into `bin/rig` after `29-default-applications.bash`.
 - **Registry and configuration** (`05-declarations.bash`, `10-configuration.bash`): the `firewall` setup kind, its fields, profile `firewalls`, membership and dependency references, the `macos-pf` built-in adapter, and a native-target conflict on a shared protocol and port.
@@ -223,10 +221,6 @@ With Kris at sol's console, recheck the build and apply hold, inspect pf enablem
 ### Post-change review
 
 The goal is met in code: a declared listener port can be restricted to loopback and the tailnet with Rig-owned files only, and the adapter never names `/etc/pf.conf` or `socketfilterfw` in any test log. Scope held to the record's files, apart from the module numbering and the unchanged `22-observation.bash`. Regression risk is concentrated in two shared paths: the sudo-need rule and the apply loop's new grant branch. Both are covered by the full suite, including the existing sudo-session tests. Acceptance readiness: ready for code review now; ready for live acceptance only after Kris approves it and the personal declaration exists in the chezmoi source.
-
-### Mini recap
-
-Built the `macos-pf` firewall resource with fixture-only proof: validation, golden rendering, the read-only boundary, every observation state, the exact apply argv, no-op, parse and reread failures, grant refusal and retirement order. Proposed learning route: none automatically. If live acceptance shows `pfctl` displays rules differently from the fixture, adjust the normalisation in a follow-up record rather than widening this one.
 
 ## Pull
 

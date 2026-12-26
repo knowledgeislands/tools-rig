@@ -58,9 +58,7 @@ No skill needs pinning now: Archify stays on its latest version, declared as `so
 
 ### Delivered
 
-The approved boundary on `main`, from baseline `4e97b4b66bf49a34055201b581e8a5584ad3e275` (the planning commit) to implementation commit `aacef62`, with the review follow-up in `211aa70` and Kris's source-suffix decision in `68a6841`, tagged `v0.9.0`. It is not released: the tag's CI fails at `ki repo audit` until a published `ki` release is pinned. It delivers a `version` field on `skills-cli` skills, pinned install as `source#version`, the installed ref read from the Skills CLI global lock, the three pin findings, observe-first apply, the upgrade skip, the `Version:` disclosure, specifications, guide, manual page and changelog. Excluded as planned: the other authorities, any live skill on `sol` or `terra`, chezmoi, push and release.
-
-### Change Summary
+The approved boundary on `main`, from baseline `4e97b4b66bf49a34055201b581e8a5584ad3e275` (the planning commit) to implementation commit `aacef62`, with the review follow-up in `211aa70` and Kris's source-suffix decision in `68a6841`, tagged `v0.9.0`. It is not released: the tag's CI fails at `ki repo audit` until a published `ki` release is pinned. It delivers a `version` field on `skills-cli` skills, pinned install as `source#version`, the installed ref read from the Skills CLI global lock, the three pin findings, observe-first apply, the upgrade skip, the `Version:` disclosure, specifications, guide, manual page and changelog. Excluded as planned: the other authorities, any live skill on `sol` or `terra`, chezmoi, push and release. Learning to route, not promoted: `skills list --json` hides the ref, and the CLI's `owner/repo@X` form means a skill filter unless `X` looks like a version, which is worth a line in the `ki-repo-tools` or Rig developer notes if pins spread to other authorities.
 
 - `src/rig/10-configuration.bash`: `skill:version` accepted; `rig_valid_skill_version` validates the ref, and (after Kris's decision) `rig_skill_pin` parses an `@`/`#` suffix rather than refusing `#ref` and `owner/repo@suffix` sources.
 - `src/rig/22-observation.bash`: `rig_skills_cli_lock_path` and `rig_skills_cli_load_lock` read the lock bounded and once per run (Bash 3.2, character-walking parser that reads only the `skills` map); `rig_observe_skill` reports `verified-pin`, `version-mismatch:installed=REF` and `pin-unverifiable:REASON`, and flags a ref left on an unpinned skill; doctor gives `version-mismatch` the action `reinstall-declared-version-with-rig-apply`.
@@ -92,10 +90,6 @@ Every command in [Develop Rig](../../guides/developer/_index.md#verify-the-repos
 ### Post-change review
 
 The goal holds: a pinned skill installs at its ref, observes `present` at it, is not reinstalled by apply and is left alone by upgrade, and doctor and `show` disclose the pin. Scope stayed within the plan; the one broadening, observe-first apply for unpinned skills, was decided in planning and is named above. Regression risk is low and covered: unpinned observation is unchanged when the lock is absent, the existing skills, history and isolation suites pass, and the lock is read without invoking anything. Ready for acceptance subject to Kris's view on the two behaviour changes above and on the chezmoi environment fix for scheduled jobs.
-
-### Mini recap
-
-Delivered a `version` field for `skills-cli` skills with lock-based observation, observe-first apply and an upgrade skip, verified by the complete gate (658 Bats cases). Concerns: dependence on the Skills CLI lock layout, and the two deliberate behaviour changes awaiting Kris's confirmation. Learning to route, not promoted: `skills list --json` hides the ref, and the CLI's `owner/repo@X` form means a skill filter unless `X` looks like a version, which is worth a line in the `ki-repo-tools` or Rig developer notes if pins spread to other authorities.
 
 ## Discussion
 
