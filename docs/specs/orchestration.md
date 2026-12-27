@@ -400,13 +400,15 @@ _Evidence:_ `rig_apply_mark_dependencies` observes and closes tool and resource 
 
 ### RIG-ORCH-037 — Narrow reconciliation state boundary
 
-A targeted apply MUST NOT retire unselected stale resources or record un-applied declarations as reconciled. It MUST NOT acquire the resource reconciliation lock when its filtered plan contains no resource work.
+A targeted apply MUST NOT retire stale resources it does not name or record un-applied declarations as reconciled. It MUST NOT acquire the resource reconciliation lock when its filtered plan contains no resource work.
+
+A `service:ID`, `scheduled-job:ID` or `firewall:ID` target that the resolved profile does not select MUST be accepted only when it is retire-pending, meaning the platform receipt lists that kind and identity at a provider, kind and locator the catalogue no longer declares for the platform; any other unselected target MUST still be rejected as unknown, including a receipted resource the catalogue still declares. Within the resources scope such a target MUST make that resource's receipt rows the run's only retirement work and MUST retire them through the same preflight, dry-run preview, withholding, failure and receipt rules as an untargeted apply under RIG-STATE-019 and RIG-STATE-020, reporting the rows with target scope. Retirement of a launchd resource with no loaded job and no property list MUST complete and drop its row.
 
 _Conformance:_ conforming
 
-_Verify:_ Bats selects one of two resources and inspects the receipt and provider calls; a tool-only target runs against an intentionally held fixture reconciliation lock.
+_Verify:_ Bats selects one of two resources and inspects the receipt and provider calls; a tool-only target runs against an intentionally held fixture reconciliation lock. Retire-pending target cases preview a retirement without a provider call or receipt change, retire one of two undeclared rows, reject a target neither selected nor receipted, a non-receipted kind and a still-declared deselected resource, intersect with tools scope, keep the row after a failed retirement, and drop the row of a launchd job with nothing loaded and no property list while unloading and removing a loaded one.
 
-_Evidence:_ `rig_apply_select_targets` clears stale-resource work, `rig_write_resource_receipt` records the completed part of the filtered resource plan and carries forward every existing record it did not retire, and `tests/rig.bats` verifies the receipt and lock boundary.
+_Evidence:_ `rig_apply_select_targets` and `rig_apply_retire_pending_target` admit only selected or retire-pending targets, `rig_apply_keep_retire_targets` narrows stale-resource work to the named retirements, `rig_write_resource_receipt` records the completed part of the filtered resource plan and carries forward every existing record it did not retire, and `tests/rig.bats` verifies the receipt and lock boundary.
 
 ### RIG-ORCH-038 — Reviewed Homebrew adoption
 

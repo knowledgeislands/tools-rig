@@ -70,7 +70,7 @@ Repeat `--target ID` for exact entries or use `--scope` to restrict kinds. Selec
 
 A live apply, a live upgrade and a confirmed `rig remove --apply` share one lock per platform, so none starts while another runs; the later one refuses at once with the owner's details instead of waiting. Dry runs, removal previews and read-only commands never take it. `rig doctor` warns about a lock whose owner is still running and fails on a stale or unknown one, printing the exact command to remove it once nothing else is running.
 
-Apply does not remove unknown software or silently perform provider housekeeping. Receipt-backed resource retirement concerns declarations removed from the catalogue, not items merely omitted by a profile.
+Apply does not remove unknown software or silently perform provider housekeeping. Receipt-backed resource retirement concerns declarations removed from the catalogue, not items merely omitted by a profile. A retire-pending service, scheduled job or firewall restriction can also be named with `--target KIND:ID` to retire only that one resource; `rig doctor` prints the exact command. See [Apply and retire resources](operational-resources.md#apply-and-retire-resources).
 
 ## Upgrade declared software
 

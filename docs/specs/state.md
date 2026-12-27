@@ -194,13 +194,13 @@ _Evidence:_ Operational command tests assert aggregate status independently from
 
 ### RIG-STATE-018 — Operational resource state
 
-`rig status` and `rig doctor` MUST observe every selected service and scheduled job through the built-in provider registry or an exact external observation operation and MUST NOT mutate it. Status MUST append deterministic resource identity, kind, provider, state, and detail rows. A non-present selected resource or stale receipt row MUST be unhealthy; stale rows MUST report retirement pending. Doctor MUST turn the same findings into actionable provider-owned diagnostics. Doctor MUST also report a running service whose process started before its subject tool last changed, as RIG-ORCH-048 defines.
+`rig status` and `rig doctor` MUST observe every selected service and scheduled job through the built-in provider registry or an exact external observation operation and MUST NOT mutate it. Status MUST append deterministic resource identity, kind, provider, state, and detail rows. A non-present selected resource or stale receipt row MUST be unhealthy; stale rows MUST report retirement pending. Doctor's action for a stale row MUST be `review-then-run: rig apply --profile PROFILE --scope resources --target KIND:ID`, adding `--sudo` before `--target` for a firewall row, unless the selection declares that kind and identity at another locator, when it MUST remain `review-then-run-rig-apply`. Doctor MUST turn the same findings into actionable provider-owned diagnostics. Doctor MUST also report a running service whose process started before its subject tool last changed, as RIG-ORCH-048 defines.
 
 _Conformance:_ conforming
 
-_Verify:_ Bats tests all resource state tokens, protocol failures, stale receipts, healthy and finding outcomes, and provider logs containing only observation verbs.
+_Verify:_ Bats tests all resource state tokens, protocol failures, stale receipts, healthy and finding outcomes, provider logs containing only observation verbs, and doctor's targeted, firewall and reused-identity retire-pending actions.
 
-_Evidence:_ `rig_observe_resource_plan`, `rig_print_resource_status`, and the resource branch of `rig_command_doctor` compare selected and stale resources; `resource status and dry-run use literal provider records without mutation`, `resource apply records managed identities and retires deleted declarations`, and `profile deselection retires no resource the catalogue still declares` cover observation-only dispatch and retirement-pending state.
+_Evidence:_ `rig_observe_resource_plan`, `rig_print_resource_status`, and the resource branch of `rig_command_doctor` compare selected and stale resources, `rig_retire_pending_action` names each stale row's retirement command; `resource status and dry-run use literal provider records without mutation`, `resource apply records managed identities and retires deleted declarations`, and `profile deselection retires no resource the catalogue still declares` cover observation-only dispatch and retirement-pending state.
 
 ### RIG-STATE-019 — Resource application and retirement
 

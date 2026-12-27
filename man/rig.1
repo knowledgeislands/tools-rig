@@ -415,6 +415,9 @@ is likewise a warning. A stale or unknown owner, or an unsafe lock path, is a
 Lock finding, even when configuration cannot load; text output alone then
 prints the exact command that removes the lock once no apply, upgrade or
 removal is running. Doctor never creates, changes or removes a lock.
+Each resource pending retirement names, as its action, the targeted
+.B rig apply
+that retires only that resource.
 This is read-only declared setup
 health; available package updates are explicitly not checked.
 Catalogue-only and
@@ -516,10 +519,14 @@ platform lock before reading the receipt. A profile whose kind is
 is non-appliable and is rejected before mutation.
 .B \-\-target
 narrows the fully resolved profile to exact selected entries; an unknown ID
-fails with status 2 before dispatch. A targeted run does not retire unrelated
-stale resources, records only reconciled resources in its receipt, and labels
-requested versus dependency-included rows. A port target selects its declared
-owner; Rig never materialises the port itself.
+fails with status 2 before dispatch. A service, scheduled job or firewall
+target the profile does not select is accepted only while it is pending
+retirement: the receipt lists it and the catalogue no longer declares it for
+the platform. Such a target retires exactly that resource through the ordinary
+retirement path; a failed retirement keeps its receipt entry. A targeted run
+does not retire unrelated stale resources, records only reconciled resources
+in its receipt, and labels requested versus dependency-included rows. A port
+target selects its declared owner; Rig never materialises the port itself.
 .PP
 Apply stages selected manager tools before consumers through the union of
 declared requires and platform-resolved derived manager dependencies.
