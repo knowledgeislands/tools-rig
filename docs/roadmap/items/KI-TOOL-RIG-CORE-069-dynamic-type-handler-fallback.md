@@ -21,7 +21,7 @@ ki-updated-at: 2026-12-03T07:19:08Z
 
 ## Goal
 
-A `macos-handlers` declaration with `kind = "extension"` assigns its handler even when no installed application declares a content type for that extension, so macOS resolves it only to a dynamic `dyn.*` type. Observation and apply agree on the handler for such an extension, and a failure that remains names the cause rather than a bare Launch Services code.
+When a default-application handler cannot be assigned, `rig apply` and `rig doctor` name the failure's cause rather than a bare Launch Services code.
 
 ## Context
 
@@ -31,39 +31,12 @@ The [toml-review run](/Users/krisbrown/.local/state/ki/agents/chezmoi/toml-revie
 
 ## Boundary
 
-- **In: a fallback for dynamic types.** When the resolved type is dynamic, assign the handler through an interface that accepts it. The candidate the carry report named is `NSWorkspace` `setDefaultApplicationAtURL:toOpenContentType:completionHandler:` with a `UTType` built from the extension. Planning confirms on a real Mac which interface works, and whether a declared type should take the same path.
-- **In: matching observation.** Observe the handler for an undeclared extension the same way it is assigned, so a successful apply does not still read as drifted.
-- **In: a clear failure.** If no interface can assign the handler, report a named detail such as `undeclared-content-type` in apply and doctor.
-- **In: tests and guide.** Cover the dynamic-type branch in `tests/rig-default-applications.bats` through the bridge fixture, and state the behaviour in the [default applications guide](../../guides/user/default-applications.md).
-- **Out:** Finder's per-file override, editing third-party `Info.plist` files, registering a type on an application's behalf, and any apply on `sol` or `terra` during delivery. The attended carry on each Mac follows the release.
-
-## Pull
-
-### Approach
-
-Resolve the probe first: since terra's 13 November evidence largely answered RIG-069-PROBE (the -50 also happens there and the `NSWorkspace` route works), plan from that evidence and confirm it on sol only if separately authorised. Settle and approve one route. If `legacy` succeeds and read-back converges with the delivered confirmation helper, investigate the historical failure and narrow this record rather than adding a fallback. If `modern` alone succeeds, resolve extensions with the UTType identifier and keep the existing setter. If only `workspace` succeeds, add a dynamic-only `NSWorkspace` setter with a run-loop completion wait bounded to 30 seconds, treating native error or timeout as failure, and never launching a second setter on timeout. Use one resolved identifier for both observation and assignment, observing through `URLForApplicationToOpenContentType:` when `NSWorkspace` is used. Keep the shell's confirmation helper and its attended and unattended budgets. Map a proved dynamic setter rejection to `undeclared-content-type` in apply and doctor without a success receipt, with distinct details for completion timeout and observation failure. Extend `tests/rig-default-applications.bats` for the selected route, amend RIG-ORCH-044 and RIG-STATE-044, update the default applications guide, man page and changelog, and regenerate `bin/rig` with `scripts/assemble-rig --write`. Files: `src/rig/29-default-applications.bash`, the tests, `docs/specs/orchestration.md`, `docs/specs/state.md`, `docs/guides/user/default-applications.md`, `man/rig.1`, `CHANGELOG.md`.
-
-### Acceptance
-
-`bats tests/rig-default-applications.bats </dev/null` and `bats tests/ </dev/null` pass with dynamic success and rejection, identifier agreement, recovery, declared-type and scheme regressions and the existing confirmation outcomes (workspace timeout coverage only if that route is selected). The full gate in [Develop Rig](../../guides/developer/_index.md#verify-the-repository), including assembly consistency and `git diff --check`, passes. After release and separate authority, an attended sol carry succeeds and doctor no longer reports `default-application.toml` drifted. No live handler apply is part of delivery.
-
-### Dependencies
-
-Handler read-back after confirmation (KI-TOOL-RIG-CORE-070) is already present, so its status is not a build-order blocker. Sol's TOML hold remains.
-
-### Open questions
-
-Which route the evidence selects, and Kris's approval of the concrete plan, before the record is Ready. No setter or probe is authorised by this record alone.
-
-### Repositories
-
-tools-rig.
-
-### Package
-
-Held by the owner until the plan is approved.
+- **In:** naming a failure's cause in `rig apply` and `rig doctor`, such as `undeclared-content-type` when an extension resolves only to a dynamic `dyn.*` type and assignment fails, with its tests and a line in the [default applications guide](../../guides/user/default-applications.md).
+- **Out:** any fallback or other new way of assigning a handler, and any apply or handler write on `sol` or `terra`.
 
 ## Discussion
+
+The scope is now only naming the cause. What follows about a fallback, a probe or a setter route is history.
 
 ### Diagnosis at planning
 
@@ -80,18 +53,6 @@ Historical diagnosis grounded at `66c9c57` on 20 October 2026 from source and re
 Planning rechecked against `80ab019ae96fa4b01adfa28ecd7622ce59b73b44` on 30 October 2026. Record history contains the 20 October diagnosis (`6e060d096f1f39fc297fcc4589c43a8f86b6b4bc`) and the 23 October terra evidence (`6ecdd0457bf89cccceaa2b1d2725c6a35dd9c7cf`), with no later probe result. The latter proves that the existing setter can work for TOML on terra, so dynamic types are not universally rejected; it does not establish a working route or explain -50 on sol.
 
 [Handler read-back after confirmation](https://github.com/knowledgeislands/tools-rig/blob/9c09a464878dd673d128a37bdfebfb283793866c/docs/roadmap/KI-TOOL-RIG-CORE-070-handler-read-back-after-confirmation.md) is awaiting review, with its implementation already present in `e882998`: `rig_default_application_confirmed` polls after a successful setter, using `RIG_HANDLER_CONFIRMATION_TIMEOUT` (120 seconds for a terminal, 0 unattended by default) and `RIG_HANDLER_CONFIRMATION_INTERVAL` (2 seconds by default). The bridge still uses the legacy null-conforming identifier and setter. Its non-zero result returns before the confirmation helper, so that change does not resolve sol's recorded -50. The fixture now also models `confirm-after:<n>`; preserve that coverage and the distinct confirmation outcomes.
-
-### RIG-069-PROBE - Native setter evidence
-
-**Context:** The 23 October evidence establishes a successful legacy TOML assignment on terra, not sol. The current bridge still uses that legacy route, and the delivered confirmation helper only runs after the setter succeeds. The sol -50 cause and the effective alternative remain unproved.
-
-**Query:** Will Kris separately authorise and attend the bounded sol probe in step 1, then return the rung results, effective read-back after consent and restoration outcome so the route can be settled and the plan approved?
-
-**Options:**
-
-a) (recommended, confidence high - only attended sol evidence distinguishes native rejection from confirmation timing) Keep this record draft and arrange the bounded probe with Kris; no live change in this planning run.
-
-b) Keep this record draft and defer the probe; sol's TOML hold remains and implementation cannot start.
 
 ### Native interface and identifier rationale
 
