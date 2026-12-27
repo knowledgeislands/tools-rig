@@ -6,12 +6,13 @@ ki-project: rig-hardening
 ki-priority: low
 ki-size: s
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:09:17Z
 ---
 
 # KI-TOOL-RIG-CORE-082: Tool guide link
@@ -28,6 +29,10 @@ Kris asked for each tool's guide to be "managed in Rig as well" (GUIDE-FIELD). R
 
 - **In:** the optional field, its validation, `rig show`'s display, specification and tests.
 - **Out:** exporting the link to the public site, unless separately agreed; writing the guides themselves.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

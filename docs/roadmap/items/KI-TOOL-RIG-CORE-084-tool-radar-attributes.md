@@ -6,12 +6,13 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:09:17Z
 ---
 
 # KI-TOOL-RIG-CORE-084: Tool radar attributes
@@ -31,6 +32,10 @@ It also carries KI-TOOL-RIG-CORE-081, merged here. The `comment` and `kind` fiel
 - **In:** the optional attributes' schema and validation, `rig show`, review findings, and a narrow public export that respects KDR-PERSONAL-DOTFILES-001's public and private split.
 - **In, from KI-TOOL-RIG-CORE-081:** the optional `comment` on tool declarations and in publishing's allowed fields; the declared `kind`; exporting provider and install method; the staged, versioned deprecation of `rationale`; specification and tests.
 - **Out:** declaring the values, which chezmoi owns; the site's radar view and rendering; the locator, which is never exported.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 

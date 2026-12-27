@@ -6,12 +6,13 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-30T11:00:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:09:17Z
 ---
 
 # KI-TOOL-RIG-CORE-076: Host defaults and power
@@ -33,6 +34,10 @@ The consumer is PERSONAL-DOTFILES-UE-115 in the dotfiles repository.
 
 - **In:** an optional host scope on `macos-defaults` settings, observed and applied through `defaults -currentHost`; a built-in power-settings resource for named `pmset` keys and a power source, observed without root through `pmset -g custom` and applied only under the attended sudo session; doctor findings for drift in both; specifications, tests and the user guide.
 - **Out:** sleep scheduling (`pmset repeat`), battery-only policy beyond the declared source, Lock Screen password settings that macOS does not expose to `defaults`, and any live apply on `sol` or `terra` during delivery.
+
+## Cancelled
+
+Declined: this work is not carried forward.
 
 ## Discussion
 
