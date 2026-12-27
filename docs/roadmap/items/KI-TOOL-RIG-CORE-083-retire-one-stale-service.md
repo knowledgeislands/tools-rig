@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-RIG-CORE-083
 ki-area: CORE
-title: Stale and interrupted launchd jobs
+title: Stale and interrupted jobs
 ki-project: rig-hardening
 ki-priority: medium
 ki-size: l
@@ -14,7 +14,7 @@ ki-created-at: 2026-11-24T12:02:30Z
 ki-updated-at: 2026-12-27T13:31:31Z
 ---
 
-# KI-TOOL-RIG-CORE-083: Stale and interrupted launchd jobs
+# KI-TOOL-RIG-CORE-083: Stale and interrupted jobs
 
 ## Goal
 

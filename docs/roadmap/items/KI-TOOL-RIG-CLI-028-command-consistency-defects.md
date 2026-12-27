@@ -1,7 +1,7 @@
 ---
 ki-id: KI-TOOL-RIG-CLI-028
 ki-area: CLI
-title: Commands report what is true
+title: Commands report the truth
 ki-project: rig-hardening
 ki-priority: medium
 ki-size: l
@@ -14,7 +14,7 @@ ki-created-at: 2026-11-24T12:02:30Z
 ki-updated-at: 2026-12-27T13:31:30Z
 ---
 
-# KI-TOOL-RIG-CLI-028: Commands report what is true
+# KI-TOOL-RIG-CLI-028: Commands report the truth
 
 ## Goal
 
