@@ -6,12 +6,13 @@ ki-project: rig-hardening
 ki-priority: low
 ki-size: m
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T12:00:00Z
 ---
 
 # KI-TOOL-RIG-CLI-029: Terminal status dashboard
@@ -28,6 +29,10 @@ Kris asked for a tools-rig record (RIG-TUI): a terminal dashboard reading `rig s
 
 - **In:** choosing the viewer's home and toolkit, a read-only dashboard over `rig status --json`, and RIG-FULLSCREEN as the alternative in-Rig shape.
 - **Out:** any change to what `rig status --json` reports, which KI-TOOL-RIG-CLI-028 owns; acting on the Mac from the dashboard.
+
+## Cancelled
+
+Cancelled by Kris on 2026-12-27 under ki.tools' roadmap shrink (cairn.apex change 10): the Knowledge Islands set keeps only what it needs to be usable without continuing upkeep, and this is not part of it. No work was done; nothing is outstanding.
 
 ## Discussion
 

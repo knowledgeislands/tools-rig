@@ -37,7 +37,7 @@ A spot check on sol on 24 November 2026, with `rig 0.8.0+dev`: `rig --help` stil
 ## Boundary
 
 - **In:** items (3), (4), (5), (6) and (9) above; help text, specification and tests for them.
-- **Out:** removing unmanaged items, item (8), which stays held with the footprint group and the KI-TOOL-RIG-CORE-072 idea; the terminal dashboard, KI-TOOL-RIG-CLI-029; any change to `rig remove`'s preview-by-default, which the specification requires.
+- **Out:** removing unmanaged items, item (8), which stays held with the footprint group and the KI-TOOL-RIG-CORE-072 idea; a terminal dashboard, which Kris cancelled; any change to `rig remove`'s preview-by-default, which the specification requires.
 
 ## Discussion
 

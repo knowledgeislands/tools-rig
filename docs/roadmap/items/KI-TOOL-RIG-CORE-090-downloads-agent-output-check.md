@@ -6,12 +6,13 @@ ki-project: rig-hardening
 ki-priority: low
 ki-size: s
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-06T12:00:00Z
-ki-updated-at: 2026-12-06T12:00:00Z
+ki-updated-at: 2026-12-27T12:00:00Z
 ---
 
 # KI-TOOL-RIG-CORE-090: Downloads agent output check
@@ -30,6 +31,10 @@ At capture `~/Downloads` on sol holds eight regular files and no symlinks, among
 
 - **In:** an information-only doctor line per regular file, or a count with the names, for non-symlink regular files directly in `~/Downloads`, skipping `.localized` and hidden files; symlinks are never reported; no change to the verdict, to the finding count or to the check coverage contract unless the owner decides otherwise; Bats tests with a fixture `HOME`; the user guide.
 - **Out:** moving, deleting or writing any file; the delivery rule's wording, which is `ki-repo` standard 4.4 (Gilder); a warning on files matched by bot-output conventions, until the owner says which conventions count.
+
+## Cancelled
+
+Cancelled by Kris on 2026-12-27 under ki.tools' roadmap shrink (cairn.apex change 10): the Knowledge Islands set keeps only what it needs to be usable without continuing upkeep, and this is not part of it. No work was done; nothing is outstanding.
 
 ## Discussion
 
