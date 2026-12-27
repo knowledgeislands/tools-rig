@@ -89,8 +89,8 @@ trap 'rm -f "$temp_bin" "$temp_man"' EXIT
 say "staging Rig ($ref)"
 curl -fsSL "$source_url" -o "$temp_bin" || die "download failed: $source_url"
 curl -fsSL "$manual_url" -o "$temp_man" || die "download failed: $manual_url"
-head -n 1 "$temp_bin" | grep -q '^#!/usr/bin/env bash$' || die 'downloaded file is not the Rig executable'
-head -n 1 "$temp_man" | grep -q '^\.TH RIG 1' || die 'downloaded file is not the Rig manual'
+grep -q '^#!/usr/bin/env bash$' <<<"$(head -n 1 "$temp_bin")" || die 'downloaded file is not the Rig executable'
+grep -q '^\.TH RIG 1' <<<"$(head -n 1 "$temp_man")" || die 'downloaded file is not the Rig manual'
 
 mkdir -p "$INSTALL_DIR" "$MAN_INSTALL_DIR"
 install -m 0755 "$temp_bin" "$INSTALL_DIR/rig"
