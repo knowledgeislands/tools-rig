@@ -6,12 +6,13 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: l
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: rejected
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-27T16:59:00Z
+ki-updated-at: 2026-12-27T20:00:08Z
 ---
 
 # KI-TOOL-RIG-CLI-028: Commands report the truth
@@ -56,6 +57,10 @@ Folded in from KI-TOOL-RIG-CORE-089 (Report empty skill updates): On `sol`, the 
 - **In (doctor ignores project node):** diagnosing the cause, making npm-global observation independent of the working directory, and a test in a disposable directory with its own pin.
 - **In (receipt gaps):** the doctor warning and apply stderr warning for applied resources the receipt lacks, with their repair command, and the receipt fix they guard: every live apply with resource work merges what it completed and keeps every row it did not retire; specification, user guide, manual page and Bats tests.
 - **Out:** removing unmanaged items, item (8), which stays held with the footprint group and the KI-TOOL-RIG-CORE-072 idea; a terminal dashboard, which Kris cancelled; any change to `rig remove`'s preview-by-default, which the specification requires; provider-owned companions and the self-updating skip itself; the scheduled job's environment, which chezmoi fixed; mise's own configuration.
+
+## Cancelled
+
+Cancelled on 27 December 2026 with Kris's agreement, in the Knowledge Islands roadmap cut: the receipt part has landed, and the rest is reporting inconsistencies. It leaves no outstanding change.
 
 ## Discussion
 

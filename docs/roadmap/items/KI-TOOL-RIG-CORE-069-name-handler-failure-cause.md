@@ -5,8 +5,8 @@ title: Name handler failure cause
 ki-purpose: corrective
 ki-kind: deliver
 ki-project: rig-hardening
-ki-status: draft
-ki-horizon: next
+ki-status: cancelled
+ki-resolution: rejected
 ki-priority: medium
 ki-size: s
 ki-assignee: owner
@@ -14,7 +14,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-10-19T22:30:17Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T20:00:08Z
 ---
 
 # Name handler failure cause
@@ -59,6 +59,10 @@ tools-rig.
 ### Package
 
 Held by the owner until the plan is approved.
+
+## Cancelled
+
+Cancelled on 27 December 2026 with Kris's agreement, in the Knowledge Islands roadmap cut: it is a diagnostic nicety for one TOML handler. It leaves no outstanding change.
 
 ## Discussion
 

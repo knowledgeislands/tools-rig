@@ -6,8 +6,8 @@ ki-purpose: corrective
 ki-component: orchestration
 ki-kind: deliver
 ki-project: rig-hardening
-ki-status: ready
-ki-horizon: next
+ki-status: cancelled
+ki-resolution: obsolete
 ki-priority: medium
 ki-size: s
 ki-assignee: repo/tools-rig
@@ -15,7 +15,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-22T11:30:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T20:00:08Z
 ---
 
 # KI-TOOL-RIG-CORE-079: Handler Wait Follow-up
@@ -62,6 +62,10 @@ tools-rig.
 ### Package
 
 Held by `repo/tools-rig`.
+
+## Cancelled
+
+Cancelled on 27 December 2026 with Kris's agreement, in the Knowledge Islands roadmap cut: the record itself says the defect cannot trigger now. It leaves no outstanding change.
 
 ## Discussion
 
