@@ -3908,6 +3908,7 @@ write_resource_fixture() {
     'log=${RESOURCE_LOG:?}' \
     'printf "%s\n" "$*" >>"$log"' \
     'if [ "${RESOURCE_FAIL_ID:-}" = "${4:-}" ] && [ "$2" = apply-resource ]; then exit 9; fi' \
+    'if [ "${RESOURCE_RETIRE_FAIL_ID:-}" = "${4:-}" ] && [ "$2" = retire-resource ]; then exit 7; fi' \
     'case "$2" in' \
     '  observe-resource) if [ "${RESOURCE_MISSING_ID:-}" = "${4:-}" ]; then printf "%s\n" missing; else printf "%s\n" present; fi ;;' \
     '  *) exit 0 ;;' \
@@ -4670,6 +4671,167 @@ install.locator = "base"
   grep -Fq 'retire-resource runner retired scheduled-job example.test.retired' "$RESOURCE_LOG" || false
   ! grep -Fq $'\tretired\t' "$receipt" || false
   grep -Fq $'runner\tservice\tdaemon\texample.test.daemon' "$receipt" || false
+}
+
+write_retire_target_state() {
+  local state_home
+  state_home=$1
+  mkdir -p "$state_home/resources"
+  printf '%s\t%s\t%s\t%s\n' \
+    runner scheduled-job gone example.test.gone \
+    runner service old example.test.old \
+    runner scheduled-job morning example.test.morning >"$state_home/resources/macos.tsv"
+  cp "$state_home/resources/macos.tsv" "$BATS_TEST_TMPDIR/receipt-before.tsv"
+}
+
+@test "a targeted apply retires only the undeclared receipt row it names" {
+  local state_home receipt
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/retire-state
+  receipt=$state_home/resources/macos.tsv
+  write_retire_target_state "$state_home"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --dry-run --target scheduled-job:gone
+  [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'gone\tscheduled-job\trunner\tplanned\tretire:example.test.gone\ttarget' || false
+  [[ "$output" != *'example.test.old'* ]] || false
+  [[ "$output" != *$'daemon\tservice'* ]] || false
+  [ ! -s "$RESOURCE_LOG" ]
+  cmp "$BATS_TEST_TMPDIR/receipt-before.tsv" "$receipt"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --scope resources --target scheduled-job:gone
+  [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'gone\tscheduled-job\trunner\tcompleted\tretired:example.test.gone\ttarget' || false
+  [ "$(cat "$RESOURCE_LOG")" = 'rig-provider-v1 retire-resource runner gone scheduled-job example.test.gone previous-managed=true' ] || false
+  [ "$(cat "$receipt")" = $'runner\tservice\told\texample.test.old\nrunner\tscheduled-job\tmorning\texample.test.morning' ] || false
+}
+
+@test "a targeted apply still refuses a target neither selected nor retire-pending" {
+  local state_home receipt
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/refuse-state
+  receipt=$state_home/resources/macos.tsv
+  write_retire_target_state "$state_home"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --target scheduled-job:never
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"unknown target 'scheduled-job:never' in profile 'default'"* ]] || false
+  # Only receipted kinds can be retire-pending; a setting never is.
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --target setting:gone
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"unknown target 'setting:gone'"* ]] || false
+
+  # A receipted resource the catalogue still declares is outside this
+  # selection, not retire-pending, so naming it retires nothing.
+  sed 's/scheduled-jobs = \["morning"\]/scheduled-jobs = []/' \
+    "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/deselected.toml"
+  mv "$CONFIG_HOME/deselected.toml" "$CONFIG_HOME/rig.toml"
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --target scheduled-job:morning
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"unknown target 'scheduled-job:morning' in profile 'default'"* ]] || false
+
+  # Scope still intersects: a tools-only run retires nothing.
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --scope tools --target scheduled-job:gone
+  [ "$status" -eq 0 ]
+  [ ! -s "$RESOURCE_LOG" ]
+  cmp "$BATS_TEST_TMPDIR/receipt-before.tsv" "$receipt"
+}
+
+@test "a failed targeted retirement keeps its receipt row" {
+  local state_home receipt
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/fail-state
+  receipt=$state_home/resources/macos.tsv
+  write_retire_target_state "$state_home"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RESOURCE_RETIRE_FAIL_ID=gone RIG_PLATFORM=macos \
+    "$RIG" apply --target scheduled-job:gone
+  [ "$status" -eq 1 ]
+  rig_test_report_contains "$output" $'gone\tscheduled-job\trunner\tfailed\texit:7\ttarget' || false
+  ! grep -F 'retire-resource runner old' "$RESOURCE_LOG" || false
+  cmp "$BATS_TEST_TMPDIR/receipt-before.tsv" "$receipt"
+}
+
+@test "a targeted launchd retirement unloads and removes only what remains" {
+  local state_home receipt left_plist
+  write_launchd_fixture
+  state_home=$BATS_TEST_TMPDIR/launchd-retire-state
+  receipt=$state_home/resources/macos.tsv
+  left_plist=$TEST_HOME/Library/LaunchAgents/example.test.left.plist
+  mkdir -p "$state_home/resources" "${left_plist%/*}"
+  printf '%s\t%s\t%s\t%s\n' \
+    launchd scheduled-job gone example.test.gone \
+    launchd service left example.test.left >"$receipt"
+  printf '<plist/>\n' >"$left_plist"
+  printf '%s\n' gui/test/example.test.left >"$LAUNCHD_STATE"
+
+  # Nothing loaded and no launch file: the retirement only drops the row.
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RIG_PLATFORM=macos RIG_LAUNCHCTL="$LAUNCHD_COMMAND" RIG_LAUNCHD_DOMAIN=gui/test \
+    RIG_LAUNCHD_LOG="$LAUNCHD_LOG" RIG_LAUNCHD_STATE="$LAUNCHD_STATE" \
+    "$RIG" apply --scope resources --target scheduled-job:gone
+  [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'gone\tscheduled-job\tlaunchd\tcompleted\tretired:example.test.gone\ttarget' || false
+  ! grep -F bootout "$LAUNCHD_LOG" || false
+  ! grep -F example.test.left "$LAUNCHD_LOG" || false
+  [ "$(cat "$receipt")" = $'launchd\tservice\tleft\texample.test.left' ] || false
+  [ -f "$left_plist" ]
+  [ "$(cat "$LAUNCHD_STATE")" = gui/test/example.test.left ] || false
+
+  # A loaded job with its launch file is unloaded, its file removed, its row dropped.
+  : >"$LAUNCHD_LOG"
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RIG_PLATFORM=macos RIG_LAUNCHCTL="$LAUNCHD_COMMAND" RIG_LAUNCHD_DOMAIN=gui/test \
+    RIG_LAUNCHD_LOG="$LAUNCHD_LOG" RIG_LAUNCHD_STATE="$LAUNCHD_STATE" \
+    "$RIG" apply --scope resources --target service:left
+  [ "$status" -eq 0 ]
+  grep -Fx 'bootout gui/test/example.test.left' "$LAUNCHD_LOG"
+  [ ! -e "$left_plist" ]
+  [ ! -s "$LAUNCHD_STATE" ]
+  [ ! -s "$receipt" ]
+}
+
+@test "doctor names the targeted apply that retires one retire-pending resource" {
+  local state_home
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/doctor-retire-state
+  write_retire_target_state "$state_home"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" doctor
+  [ "$status" -eq 1 ]
+  [[ "$output" == *'  scheduled-job.gone: drifted (retire-pending); owner=runner; action=review-then-run: rig apply --profile default --scope resources --target scheduled-job:gone'* ]] || false
+  [[ "$output" == *'  service.old: drifted (retire-pending); owner=runner; action=review-then-run: rig apply --profile default --scope resources --target service:old'* ]] || false
+  ! grep -F retire-resource "$RESOURCE_LOG" || false
+  cmp "$BATS_TEST_TMPDIR/receipt-before.tsv" "$state_home/resources/macos.tsv"
+
+  # An identity the selection reuses at a new locator would reconcile, not
+  # retire, under its target, so that row keeps the whole-apply action.
+  printf '%s\t%s\t%s\t%s\n' runner service daemon example.test.daemon.previous \
+    >>"$state_home/resources/macos.tsv"
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" doctor
+  [[ "$output" == *'  service.daemon: drifted (retire-pending); owner=runner; action=review-then-run-rig-apply'* ]] || false
+
+  # A firewall retirement needs the administrator grant, so its command asks for it.
+  run bash -c \
+    'source "$1"; RIG_RESOLVED_PROFILE=default; RIG_RESOURCE_PLAN_SECTIONS=(); rig_retire_pending_action firewall inbound; printf "%s\n" "$RIG_VALUE"' _ "$RIG"
+  [ "$output" = 'review-then-run: rig apply --profile default --scope resources --sudo --target firewall:inbound' ] || false
 }
 
 write_receipt_gap_state() {
