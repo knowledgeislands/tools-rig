@@ -6,12 +6,14 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: s
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-RIG-CLI-028
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-12-02T07:40:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:31:30Z
 ---
 
 # KI-TOOL-RIG-CORE-089: Report empty skill updates
@@ -30,6 +32,10 @@ At source revision `943d60d`, the skill upgrade runs `"$executable" update NAME 
 
 - **In:** recognising the skills CLI's "nothing matched" outcome on update, whether from its output or a check after the update that the skill is still in the inventory, and reporting it as a failed or unavailable upgrade naming the likely cause; Bats tests with a fake `skills` executable; the user guide.
 - **Out:** the scheduled job's missing `XDG_STATE_HOME`, a chezmoi declaration fix now in place; skill version pins, which KI-TOOL-RIG-CORE-088 delivered.
+
+## Cancelled
+
+Merged into KI-TOOL-RIG-CLI-028, Commands report what is true: Its upgrade reports completed for skills it did not update, the same false report. Its goal, context and boundary are folded there.
 
 ## Discussion
 

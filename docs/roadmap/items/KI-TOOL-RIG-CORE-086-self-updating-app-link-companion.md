@@ -6,12 +6,14 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: s
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-RIG-CLI-028
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-29T12:22:00Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:31:30Z
 ---
 
 # KI-TOOL-RIG-CORE-086: Link companions skip self-updaters
@@ -28,6 +30,10 @@ Seen on sol on 29 November 2026 while declaring OrbStack for the homelab (person
 
 - **In:** materialising missing link companions for a skipped, healthy self-updating application, with the same conflict and unsafe-destination checks as after an install; a Bats test with a self-updating cask fixture and a link companion.
 - **Out:** provider-owned companions, which still need the provider's reinstall; changing the self-updating skip itself.
+
+## Cancelled
+
+Merged into KI-TOOL-RIG-CLI-028, Commands report what is true: Its dry run promises a link the apply then skips, the same disagreement between commands. Its goal, context and boundary are folded there.
 
 ## Discussion
 

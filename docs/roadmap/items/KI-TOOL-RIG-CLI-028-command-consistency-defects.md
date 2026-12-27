@@ -1,24 +1,30 @@
 ---
 ki-id: KI-TOOL-RIG-CLI-028
 ki-area: CLI
-title: Command consistency defects
+title: Commands report what is true
 ki-project: rig-hardening
 ki-priority: medium
-ki-size: m
+ki-size: l
 ki-assignee: owner
 ki-status: triage
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:31:30Z
 ---
 
-# KI-TOOL-RIG-CLI-028: Command consistency defects
+# KI-TOOL-RIG-CLI-028: Commands report what is true
 
 ## Goal
 
 Rig's commands agree with one another where a person levelling a Mac relies on them: `rig upgrade --dry-run` says what is actually outdated, `rig doctor`'s help says what it does, `rig status --unmanaged` and its JSON carry the same sections, one problem has one name across commands, and it is clear which `rig` is the managed one.
+
+`rig doctor` also reports the same npm globals wherever it is run, whatever Node the working directory pins.
+
+`rig apply` makes a missing link companion for a healthy self-updating application, as its dry run promises.
+
+`rig upgrade` reports a skill update the skills CLI found nothing to do for as failed or unavailable, with its cause, rather than completed.
 
 ## Context
 
@@ -34,10 +40,19 @@ The five defects, numbered as reported:
 
 A spot check on sol on 24 November 2026, with `rig 0.8.0+dev`: `rig --help` still describes `doctor` as "Check whether Rig can operate"; `rig status --json` now carries `skills` and `ports` keys, so part of (5) may have landed; both `~/.local/bin/rig` and `/opt/homebrew/bin/rig` are on PATH. Planning rechecks each item.
 
+Folded in from KI-TOOL-RIG-CORE-085 (Doctor ignores project Node): Seen in household-terra's package sweep on 3 November 2026 (DOCTOR-NODE-PIN): `rig doctor`, run from inside a repository whose `mise.toml` pins its own Node, reports the npm globals as missing. Not yet diagnosed; the likely cause is that observation resolves `npm` through the working directory's mise pin rather than the global Node. Source: ki.tools's change 11, 4.2, in the Cairn store, `work/ki/ki.tools/11-rig-lane.change.md` (DOCTOR-NODE-PIN). Original line: [the Mac Studio setup messages](https://github.com/krisb/ki-cairn-store/blob/b759e7b4506da8df0c4ca680f577bae82f7cfe57/work-legacy/batch-01-initial/personal/personal.reg.rig-sol/folded/ki.prj.mac-studio-setup/messages.md), 3 November.
+
+Folded in from KI-TOOL-RIG-CORE-086 (Link companions skip self-updaters): Seen on sol on 29 November 2026 while declaring OrbStack for the homelab (personal.homelab in the Cairn store). The Homebrew cask `orbstack` updates itself, and its tool declares `cli.docker` with `owner = "link"` and destination `~/.local/bin/docker`. After the cask was installed, `rig apply --target orbstack --scope tools --dry-run` planned `cli:docker:link(create-if-missing)`, but the apply reported `skipped self-updating` and created no link; `rig status` then showed `orbstack missing cli-missing:docker`. In `rig_command_apply_impl`, `rig_application_apply_skip` returns early for `present:self-updating*`, before the branch that materialises link companions after a native install, so a link added to a healthy self-updating app is never made. The link was made once by hand on sol.
+
+Folded in from KI-TOOL-RIG-CORE-089 (Report empty skill updates): On `sol`, the scheduled `rig-update` job's log (`~/Library/Logs/uk.me.kris.rig.update.log`, lines 73281 and 73288 at capture) shows `skills update` printing "No installed skills found matching: archify" and the same for caveman, while Rig recorded both upgrades as `completed`. The job's launchd environment sets only `HOME` and `PATH`, not `XDG_STATE_HOME`, so the skills CLI looked for its lock under `~/.agents/` rather than `~/.local/state/skills/`, found no skills and exited successfully. The scheduled update has not been updating skills, and nothing said so.
+
 ## Boundary
 
-- **In:** items (3), (4), (5), (6) and (9) above; help text, specification and tests for them.
-- **Out:** removing unmanaged items, item (8), which stays held with the footprint group and the KI-TOOL-RIG-CORE-072 idea; a terminal dashboard, which Kris cancelled; any change to `rig remove`'s preview-by-default, which the specification requires.
+- **In (command consistency):** items (3), (4), (5), (6) and (9) above; help text, specification and tests for them.
+- **In (report empty skill updates):** recognising the skills CLI's "nothing matched" outcome on update, whether from its output or a check after the update that the skill is still in the inventory, and reporting it as a failed or unavailable upgrade naming the likely cause; Bats tests with a fake `skills` executable; the user guide.
+- **In (link companions skip self-updaters):** materialising missing link companions for a skipped, healthy self-updating application, with the same conflict and unsafe-destination checks as after an install; a Bats test with a self-updating cask fixture and a link companion.
+- **In (doctor ignores project node):** diagnosing the cause, making npm-global observation independent of the working directory, and a test in a disposable directory with its own pin.
+- **Out:** removing unmanaged items, item (8), which stays held with the footprint group and the KI-TOOL-RIG-CORE-072 idea; a terminal dashboard, which Kris cancelled; any change to `rig remove`'s preview-by-default, which the specification requires; provider-owned companions and the self-updating skip itself; the scheduled job's environment, which chezmoi fixed; mise's own configuration.
 
 ## Discussion
 

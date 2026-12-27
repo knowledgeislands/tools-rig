@@ -6,12 +6,14 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: m
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-RIG-CORE-083
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-18T04:19:19Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:31:31Z
 ---
 
 # KI-TOOL-RIG-CORE-078: Record interrupted launchd applies
@@ -28,6 +30,10 @@ On 12 November 2026 a `rig apply --scope resources` on `sol` was killed while bo
 
 - **In:** writing a started row, or an equivalent durable marker, before a launchd apply acts; reconciling it on completion; a doctor finding for an attempt that never completed; specification and tests.
 - **Out:** the no-op reconcile and the hosting-caller refusal, which KI-TOOL-RIG-CORE-077 owns; providers other than launchd unless the same transaction serves them without extra cost; any live apply.
+
+## Cancelled
+
+Merged into KI-TOOL-RIG-CORE-083, Stale and interrupted launchd jobs: Both concern launchd jobs whose state Rig has lost track of, and both end in a doctor finding for them. Its goal, context and boundary are folded there.
 
 ## Discussion
 

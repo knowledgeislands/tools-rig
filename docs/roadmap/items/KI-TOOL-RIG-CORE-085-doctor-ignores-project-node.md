@@ -6,12 +6,14 @@ ki-project: rig-hardening
 ki-priority: medium
 ki-size: s
 ki-assignee: owner
-ki-status: triage
+ki-status: cancelled
+ki-resolution: merged
+ki-resolution-target: KI-TOOL-RIG-CLI-028
 ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-03T07:19:08Z
+ki-updated-at: 2026-12-27T13:31:30Z
 ---
 
 # KI-TOOL-RIG-CORE-085: Doctor ignores project Node
@@ -28,6 +30,10 @@ Seen in household-terra's package sweep on 3 November 2026 (DOCTOR-NODE-PIN): `r
 
 - **In:** diagnosing the cause, making npm-global observation independent of the working directory, and a test in a disposable directory with its own pin.
 - **Out:** mise's own configuration; which Node versions a profile declares.
+
+## Cancelled
+
+Merged into KI-TOOL-RIG-CLI-028, Commands report what is true: It is one more place where Rig's report disagrees with the machine, here depending on the directory doctor runs in. Its goal, context and boundary are folded there.
 
 ## Discussion
 
