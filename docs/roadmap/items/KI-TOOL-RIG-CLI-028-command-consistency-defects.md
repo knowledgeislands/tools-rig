@@ -11,7 +11,7 @@ ki-blocks: []
 ki-blocked-by: []
 ki-baseline-ref: null
 ki-created-at: 2026-11-24T12:02:30Z
-ki-updated-at: 2026-12-27T13:31:30Z
+ki-updated-at: 2026-12-27T16:59:00Z
 ---
 
 # KI-TOOL-RIG-CLI-028: Commands report the truth
@@ -25,6 +25,8 @@ Rig's commands agree with one another where a person levelling a Mac relies on t
 `rig apply` makes a missing link companion for a healthy self-updating application, as its dry run promises.
 
 `rig upgrade` reports a skill update the skills CLI found nothing to do for as failed or unavailable, with its cause, rather than completed.
+
+`rig doctor` and `rig apply` say when the resource receipt lacks a service, scheduled job or firewall restriction the apply history shows applied, and name the command that refills it, so a receipt that has lost rows cannot silently stop Rig retiring them.
 
 ## Context
 
@@ -52,10 +54,13 @@ Folded in from KI-TOOL-RIG-CORE-089 (Report empty skill updates): On `sol`, the 
 - **In (report empty skill updates):** recognising the skills CLI's "nothing matched" outcome on update, whether from its output or a check after the update that the skill is still in the inventory, and reporting it as a failed or unavailable upgrade naming the likely cause; Bats tests with a fake `skills` executable; the user guide.
 - **In (link companions skip self-updaters):** materialising missing link companions for a skipped, healthy self-updating application, with the same conflict and unsafe-destination checks as after an install; a Bats test with a self-updating cask fixture and a link companion.
 - **In (doctor ignores project node):** diagnosing the cause, making npm-global observation independent of the working directory, and a test in a disposable directory with its own pin.
+- **In (receipt gaps):** the doctor warning and apply stderr warning for applied resources the receipt lacks, with their repair command, and the receipt fix they guard: every live apply with resource work merges what it completed and keeps every row it did not retire; specification, user guide, manual page and Bats tests.
 - **Out:** removing unmanaged items, item (8), which stays held with the footprint group and the KI-TOOL-RIG-CORE-072 idea; a terminal dashboard, which Kris cancelled; any change to `rig remove`'s preview-by-default, which the specification requires; provider-owned companions and the self-updating skip itself; the scheduled job's environment, which chezmoi fixed; mise's own configuration.
 
 ## Discussion
 
 Consistency questions carried for planning, not defects: (1) `rig remove` previews by default and needs `--apply`, while `apply` and `upgrade` act by default and take `--dry-run`, which is by specification; (2) `rig upgrade` takes no `--target` or `--scope`, which `rig apply` has; (7) tools take bare `--target` ids, but resources need `--scope resources --target default-application:toml`; (10) progress lines on stderr are on by default and fill the output; (11) RIG-MULTI-TARGET, folded in here from the ki.tools reset map (26 November 2026): on 22 November 2026 on terra several targets in one `rig apply --scope tools` call printed the usage text (Hob Terra, via Kitteth). On sol on 26 November, `rig apply --dry-run --scope tools --target jq --target ripgrep` planned both, as `apply` has accepted a repeated `--target` since f63b044, while `--target jq ripgrep` printed only the usage line, whose `[--target ID]` does not say the flag repeats. Planning decides whether the usage line shows the repeat, and whether `remove`, which takes one `--target`, should take several. Original report: [ki-principal messages, L128](https://github.com/knowledgeislands/ki-principal/blob/fbe4ebb0/+/_WORK/ki/messages.md?plain=1#L128). Captured as triage for Kris to adopt or cancel.
+
+_27 December 2026:_ the receipt-gap warning and the receipt merge are delivered. sol's receipt had emptied because a failure anywhere in its full apply withheld the whole receipt, and a later targeted apply dropped an undeclared row without retiring it.
 
 _13 December 2026:_ defect (3) is fixed: `rig upgrade` and `--dry-run` read `brew outdated` and mark the rest `current`. Defects (4), (5), (6) and (9) remain.
