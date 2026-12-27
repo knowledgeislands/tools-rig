@@ -22,7 +22,7 @@ Services and scheduled jobs have a destructive retirement action: unloading the 
 
 Rig retires a receipted resource only when no declaration in the catalogue for the current platform matches its provider, kind and locator. Deleting a declaration or removing its platform applicability can make that receipt stale; profile deselection cannot. Apply never unloads a resource solely because it is outside the selected profile.
 
-The receipt records the resources Rig has materialised on the platform, not only the current run's selection. A successful reconciliation writes its selected rows and carries forward other rows the catalogue still declares. A deleted declaration's row leaves the receipt only after retirement succeeds. Selected-resource or retirement failures withhold receipt replacement.
+The receipt records the resources Rig has materialised on the platform, not only the current run's selection. Every run that reconciles resources, whether complete, targeted or partly failed, writes a row for each resource it completed and carries forward every earlier row it did not retire. A deleted declaration's row leaves the receipt only after retirement succeeds. A selected-resource failure withholds retirement, never the record of what completed, so no run can make the receipt forget a resource Rig still runs.
 
 Catalogue validation keeps resource locators unique, so the provider, kind and locator identify ownership independently of the declaration's profile membership. Reusing the locator under a different declaration identity transfers ownership without retirement. A view loads no retirement work, and a dry run mutates neither native resources nor receipts.
 

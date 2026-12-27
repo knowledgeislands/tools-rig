@@ -406,7 +406,7 @@ _Conformance:_ conforming
 
 _Verify:_ Bats selects one of two resources and inspects the receipt and provider calls; a tool-only target runs against an intentionally held fixture reconciliation lock.
 
-_Evidence:_ `rig_apply_select_targets` clears stale-resource work, `rig_write_resource_receipt` records the filtered resource plan and carries forward valid existing records, and `tests/rig.bats` verifies the receipt and lock boundary.
+_Evidence:_ `rig_apply_select_targets` clears stale-resource work, `rig_write_resource_receipt` records the completed part of the filtered resource plan and carries forward every existing record it did not retire, and `tests/rig.bats` verifies the receipt and lock boundary.
 
 ### RIG-ORCH-038 — Reviewed Homebrew adoption
 

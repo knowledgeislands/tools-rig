@@ -357,6 +357,8 @@ Rig records only the minimal evidence required to retire a previously managed lo
 
 When `--scope` would exclude a missing prerequisite of a requested target, Rig rejects that selection before dispatch. Widen the scope or bring the prerequisite to `present` first.
 
-A resource-local preflight finding prevents that resource from being invoked while independent resources may continue. Any selected resource failure withholds stale-resource retirement and receipt replacement. Always review `rig apply --dry-run` after changing profile membership.
+A resource-local preflight finding prevents that resource from being invoked while independent resources may continue. Any selected resource failure withholds stale-resource retirement, but not the receipt: every live apply with resource work records the resources it completed and keeps every earlier entry it did not retire, so a failed or targeted run never makes Rig forget a resource it still runs. Always review `rig apply --dry-run` after changing profile membership.
+
+If the apply history shows a selected service, scheduled job or firewall restriction applied successfully but the receipt lacks it, `rig doctor` lists it under Warnings as `unreceipted` and prints a `Receipt repair` command; a live apply prints the same warning. The command is a targeted `rig apply --scope resources` naming exactly those resources: it retires nothing, and it reloads a launchd job only if its installed plist or load state differs from the declaration. Preview it with `--dry-run` first.
 
 For log inspection, restart, or running one scheduled job, use the component's documented native command. Rig has no public imperative action runner. Use an [external provider](provider-actions.md) only when a built-in provider cannot express the required observation or desired-state application.

@@ -4610,7 +4610,7 @@ install.locator = "base"
   ! grep -F $'runner\tservice\tdaemon\t' "$BATS_TEST_TMPDIR/state/resources/macos.tsv" || false
 }
 
-@test "resource apply failure preserves the previous atomic receipt" {
+@test "resource apply failure keeps every previous receipt row" {
   write_resource_fixture
   sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
   mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
@@ -4618,15 +4618,118 @@ install.locator = "base"
   run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$BATS_TEST_TMPDIR/state" \
     RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply
   [ "$status" -eq 0 ]
-  cp "$BATS_TEST_TMPDIR/state/resources/macos.tsv" "$BATS_TEST_TMPDIR/expected-receipt.tsv"
+  sort "$BATS_TEST_TMPDIR/state/resources/macos.tsv" >"$BATS_TEST_TMPDIR/expected-receipt.tsv"
 
   sed 's/locator = "example.test.daemon"/locator = "example.test.daemon.changed"/' \
     "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/changed.toml"
   mv "$CONFIG_HOME/changed.toml" "$CONFIG_HOME/rig.toml"
+  : >"$RESOURCE_LOG"
   run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$BATS_TEST_TMPDIR/state" \
     RESOURCE_LOG="$RESOURCE_LOG" RESOURCE_FAIL_ID=daemon RIG_PLATFORM=macos "$RIG" apply
   [ "$status" -eq 1 ]
-  cmp "$BATS_TEST_TMPDIR/expected-receipt.tsv" "$BATS_TEST_TMPDIR/state/resources/macos.tsv"
+  # The failure withholds retirement of the old locator, so its row stays owed.
+  ! grep -F retire-resource "$RESOURCE_LOG" || false
+  sort "$BATS_TEST_TMPDIR/state/resources/macos.tsv" | cmp "$BATS_TEST_TMPDIR/expected-receipt.tsv" -
+}
+
+@test "a failed resource still records the resources that completed" {
+  local state_home
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/partial-state
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RESOURCE_FAIL_ID=daemon RIG_PLATFORM=macos "$RIG" apply
+  [ "$status" -eq 1 ]
+  rig_test_report_contains "$output" $'morning\tscheduled-job\trunner\tcompleted' || false
+  [ "$(cat "$state_home/resources/macos.tsv")" = $'runner\tscheduled-job\tmorning\texample.test.morning' ] || false
+}
+
+@test "a targeted apply keeps an undeclared receipt row until retirement succeeds" {
+  local state_home receipt
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/stale-state
+  receipt=$state_home/resources/macos.tsv
+  mkdir -p "$state_home/resources"
+  printf '%s\t%s\t%s\t%s\n' runner scheduled-job retired example.test.retired >"$receipt"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --target scheduled-job:morning
+  [ "$status" -eq 0 ]
+  ! grep -F retire-resource "$RESOURCE_LOG" || false
+  grep -Fq $'runner\tscheduled-job\tretired\texample.test.retired' "$receipt" || false
+  grep -Fq $'runner\tscheduled-job\tmorning\texample.test.morning' "$receipt" || false
+
+  : >"$RESOURCE_LOG"
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply
+  [ "$status" -eq 0 ]
+  grep -Fq 'retire-resource runner retired scheduled-job example.test.retired' "$RESOURCE_LOG" || false
+  ! grep -Fq $'\tretired\t' "$receipt" || false
+  grep -Fq $'runner\tservice\tdaemon\texample.test.daemon' "$receipt" || false
+}
+
+write_receipt_gap_state() {
+  local state_home
+  state_home=$1
+  mkdir -p "$state_home/resources" "$state_home/apply-history"
+  printf '%s\t%s\t%s\t%s\n' runner scheduled-job morning example.test.morning \
+    >"$state_home/resources/macos.tsv"
+  printf '%s\n' $'rig-apply-history\t1\t2' \
+    $'scheduled-job:morning\trunner\t2\t2026-12-21T12:46:23Z\t0' \
+    $'service:daemon\trunner\t1\t2026-12-21T12:46:22Z\t0' >"$state_home/apply-history/macos.tsv"
+}
+
+@test "doctor warns about applied resources the receipt lacks and names the repair" {
+  local state_home
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/gap-state
+  write_receipt_gap_state "$state_home"
+  cp "$state_home/resources/macos.tsv" "$BATS_TEST_TMPDIR/receipt-before.tsv"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" doctor
+  [[ "$output" == *'  service.daemon: unreceipted (applied-per-history); owner=rig; action=run-receipt-repair'* ]] || false
+  [[ "$output" != *'scheduled-job.morning: unreceipted'* ]] || false
+  [[ "$output" == *$'Receipt repair (re-applies only these resources; retires nothing):\n  rig apply --profile default --scope resources --target service:daemon'* ]] || false
+  [[ "$output" == *'warn=1'* ]] || false
+  ! grep -Eq 'apply-resource|retire-resource' "$RESOURCE_LOG" || false
+  cmp "$BATS_TEST_TMPDIR/receipt-before.tsv" "$state_home/resources/macos.tsv"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" doctor --format json
+  [[ "$output" == *'"receipt_repair":"rig apply --profile default --scope resources --target service:daemon"'* ]] || false
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --target service:daemon --scope resources
+  [ "$status" -eq 0 ]
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" doctor
+  [[ "$output" != *'unreceipted'* ]] || false
+  [[ "$output" != *'Receipt repair'* ]] || false
+}
+
+@test "apply warns about applied resources the receipt still lacks" {
+  local state_home
+  write_resource_fixture
+  sed '/requires = \["base"\]/d' "$CONFIG_HOME/rig.toml" >"$CONFIG_HOME/without-requirement.toml"
+  mv "$CONFIG_HOME/without-requirement.toml" "$CONFIG_HOME/rig.toml"
+  state_home=$BATS_TEST_TMPDIR/gap-apply-state
+  write_receipt_gap_state "$state_home"
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --target scheduled-job:morning
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'rig: warning: the resource receipt lacks 1 applied resource (service:daemon); repair: rig apply --profile default --scope resources --target service:daemon'* ]] || false
+
+  run env HOME="$TEST_HOME" RIG_CONFIG_HOME="$CONFIG_HOME" RIG_STATE_HOME="$state_home" \
+    RESOURCE_LOG="$RESOURCE_LOG" RIG_PLATFORM=macos "$RIG" apply --target scheduled-job:morning --dry-run
+  [[ "$output" != *'receipt lacks'* ]] || false
 }
 
 @test "status omits declared locators from the unmanaged table" {

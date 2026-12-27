@@ -416,8 +416,8 @@ rig_retire_resource() {
 }
 
 rig_write_resource_receipt() {
-  local platform receipt directory temporary section_name section_index
-  local kind id provider locator old_umask extra status written
+  local platform receipt directory temporary section_name section_index index
+  local kind id provider locator old_umask extra written
 
   platform=$1
   rig_resource_receipt_path "$platform" || return
@@ -428,9 +428,13 @@ rig_write_resource_receipt() {
   mkdir -p "$directory" || { umask "$old_umask"; return 1; }
   temporary=$(mktemp "$directory/.resources.XXXXXX") || { umask "$old_umask"; return 1; }
   written=()
-  # A targeted apply must record only resources it actually reconciled; the
-  # selected profile can contain other resources that this invocation skipped.
+  # Record only resources this invocation actually reconciled: a targeted
+  # apply skips the rest of the profile, and a failed, blocked or skipped
+  # resource was not materialised by this run.
+  index=0
   for section_name in "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}"; do
+    index=$((index + 1))
+    [ "${RIG_RESOURCE_PLAN_RESULTS[$((index - 1))]:-}" = completed ] || continue
     rig_section_index "$section_name" || { rm -f "$temporary"; umask "$old_umask"; return 2; }
     section_index=$RIG_INDEX
     kind=${RIG_SECTION_TYPES[$section_index]}
@@ -444,21 +448,17 @@ rig_write_resource_receipt() {
       { rm -f "$temporary"; umask "$old_umask"; return 1; }
     written[${#written[@]}]=$provider.$kind.$locator
   done
-  # A narrow selection reconciles part of the catalogue, so the receipt carries
-  # forward every record this platform still declares. Keeping only the selected
-  # records would forget which resources this rig materialised, leaving a later
-  # apply unable to observe or retire them.
+  # The receipt describes the estate Rig has materialised, not the last run.
+  # Every earlier row survives unless this run rewrote its locator or retired
+  # it: a declared row the run did not reach is still managed, and a row the
+  # catalogue no longer declares still owes its retirement.
   if [ -f "$receipt" ] && [ -r "$receipt" ]; then
     while IFS=$'\t' read -r provider kind id locator extra ||
       [ -n "$provider$kind$id$locator$extra" ]; do
       [ -n "$provider" ] || continue
       rig_array_contains "$provider.$kind.$locator" \
-        "${written[@]+"${written[@]}"}" && continue
-      status=0
-      rig_declared_resource_has_locator "$provider" "$kind" "$locator" "$platform" ||
-        status=$?
-      [ "$status" -ne 1 ] || continue
-      [ "$status" -eq 0 ] || { rm -f "$temporary"; umask "$old_umask"; return 2; }
+        "${written[@]+"${written[@]}"}" \
+        "${RIG_RETIRED_RESOURCE_KEYS[@]+"${RIG_RETIRED_RESOURCE_KEYS[@]}"}" && continue
       printf '%s\t%s\t%s\t%s\n' "$provider" "$kind" "$id" "$locator" >>"$temporary" ||
         { rm -f "$temporary"; umask "$old_umask"; return 1; }
       written[${#written[@]}]=$provider.$kind.$locator

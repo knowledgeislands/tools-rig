@@ -6351,8 +6351,8 @@ rig_retire_resource() {
 }
 
 rig_write_resource_receipt() {
-  local platform receipt directory temporary section_name section_index
-  local kind id provider locator old_umask extra status written
+  local platform receipt directory temporary section_name section_index index
+  local kind id provider locator old_umask extra written
 
   platform=$1
   rig_resource_receipt_path "$platform" || return
@@ -6363,9 +6363,13 @@ rig_write_resource_receipt() {
   mkdir -p "$directory" || { umask "$old_umask"; return 1; }
   temporary=$(mktemp "$directory/.resources.XXXXXX") || { umask "$old_umask"; return 1; }
   written=()
-  # A targeted apply must record only resources it actually reconciled; the
-  # selected profile can contain other resources that this invocation skipped.
+  # Record only resources this invocation actually reconciled: a targeted
+  # apply skips the rest of the profile, and a failed, blocked or skipped
+  # resource was not materialised by this run.
+  index=0
   for section_name in "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}"; do
+    index=$((index + 1))
+    [ "${RIG_RESOURCE_PLAN_RESULTS[$((index - 1))]:-}" = completed ] || continue
     rig_section_index "$section_name" || { rm -f "$temporary"; umask "$old_umask"; return 2; }
     section_index=$RIG_INDEX
     kind=${RIG_SECTION_TYPES[$section_index]}
@@ -6379,21 +6383,17 @@ rig_write_resource_receipt() {
       { rm -f "$temporary"; umask "$old_umask"; return 1; }
     written[${#written[@]}]=$provider.$kind.$locator
   done
-  # A narrow selection reconciles part of the catalogue, so the receipt carries
-  # forward every record this platform still declares. Keeping only the selected
-  # records would forget which resources this rig materialised, leaving a later
-  # apply unable to observe or retire them.
+  # The receipt describes the estate Rig has materialised, not the last run.
+  # Every earlier row survives unless this run rewrote its locator or retired
+  # it: a declared row the run did not reach is still managed, and a row the
+  # catalogue no longer declares still owes its retirement.
   if [ -f "$receipt" ] && [ -r "$receipt" ]; then
     while IFS=$'\t' read -r provider kind id locator extra ||
       [ -n "$provider$kind$id$locator$extra" ]; do
       [ -n "$provider" ] || continue
       rig_array_contains "$provider.$kind.$locator" \
-        "${written[@]+"${written[@]}"}" && continue
-      status=0
-      rig_declared_resource_has_locator "$provider" "$kind" "$locator" "$platform" ||
-        status=$?
-      [ "$status" -ne 1 ] || continue
-      [ "$status" -eq 0 ] || { rm -f "$temporary"; umask "$old_umask"; return 2; }
+        "${written[@]+"${written[@]}"}" \
+        "${RIG_RETIRED_RESOURCE_KEYS[@]+"${RIG_RETIRED_RESOURCE_KEYS[@]}"}" && continue
       printf '%s\t%s\t%s\t%s\n' "$provider" "$kind" "$id" "$locator" >>"$temporary" ||
         { rm -f "$temporary"; umask "$old_umask"; return 1; }
       written[${#written[@]}]=$provider.$kind.$locator
@@ -10022,7 +10022,7 @@ rig_command_doctor() {
   local index section_name state detail port owner action skill authority format information config_finding config_loaded
   local verbose profile_seen format_seen checks_passed checks_skipped checks_total checks_coverage
 
-  local unmanaged_requested removal_findings warnings warning_count declaration managers
+  local unmanaged_requested removal_findings warnings warning_count declaration managers gap
   unmanaged_requested=0
   removal_findings=
   warnings=
@@ -10263,9 +10263,18 @@ rig_command_doctor() {
   fi
   RIG_APPLY_FAILURE_KEYS=(); RIG_APPLY_FAILURE_TIMES=(); RIG_APPLY_FAILURE_STATUSES=(); RIG_APPLY_FAILURE_AGES=()
   RIG_APPLY_HISTORY_UNAVAILABLE=
+  RIG_RECEIPT_GAPS=()
+  RIG_RECEIPT_REPAIR=
   if [ "$config_loaded" -eq 1 ]; then
     rig_history_project || return
     findings=$((findings + ${#RIG_APPLY_FAILURE_KEYS[@]}))
+    # An applied resource missing from the receipt is not unhealthy now, but
+    # Rig could no longer retire it once its declaration leaves the catalogue.
+    rig_receipt_gaps || return
+    for gap in "${RIG_RECEIPT_GAPS[@]+"${RIG_RECEIPT_GAPS[@]}"}"; do
+      warnings="${warnings}${warnings:+$'\n'}  ${gap/:/.}: unreceipted (applied-per-history); owner=rig; action=run-receipt-repair"
+      warning_count=$((warning_count + 1))
+    done
   elif ! rig_history_load "$RIG_RESOLVED_PLATFORM"; then
     RIG_APPLY_HISTORY_UNAVAILABLE=$RIG_HISTORY_ERROR
   fi
@@ -10310,6 +10319,13 @@ rig_command_doctor() {
     printf ',"summary":{"findings":%s,"present":%s,"catalogue_only":%s,"incompatible_platform":%s}' \
       "$findings" "$RIG_DOCTOR_PRESENT" "$RIG_DOCTOR_CATALOGUE_ONLY" "$incompatible"
     printf ',"historical_failure_count":%s' "${#RIG_APPLY_FAILURE_KEYS[@]}"
+    printf ',"receipt_repair":'
+    if [ -n "$RIG_RECEIPT_REPAIR" ]; then
+      rig_json_escape "$RIG_RECEIPT_REPAIR"
+      printf '"%s"' "$RIG_VALUE"
+    else
+      printf null
+    fi
     printf ',"findings":{"configuration":'
     rig_json_lines "$config_finding"
     printf ',"xdg":'
@@ -10379,6 +10395,9 @@ rig_command_doctor() {
   fi
   if [ -n "$warnings" ]; then
     printf 'Warnings:\n%s\n' "$warnings"
+  fi
+  if [ -n "$RIG_RECEIPT_REPAIR" ]; then
+    printf 'Receipt repair (re-applies only these resources; retires nothing):\n  %s\n' "$RIG_RECEIPT_REPAIR"
   fi
   if [ -n "$information" ]; then
     printf 'Information:\n%s\n' "$information"
@@ -11398,6 +11417,7 @@ rig_command_apply_impl() {
     fi
     index=$((index + 1))
   done
+  RIG_RETIRED_RESOURCE_KEYS=()
   index=0
   while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
     [ "$dry_run" -eq 1 ] || rig_sudo_guard || return
@@ -11423,6 +11443,7 @@ rig_command_apply_impl() {
       native_status=$?
       if [ "$native_status" -eq 0 ]; then
         printf '%s\t%s\t%s\tcompleted\tretired:%s\tdeclaration\n' "$id" "$kind" "$provider" "$locator"
+        RIG_RETIRED_RESOURCE_KEYS[${#RIG_RETIRED_RESOURCE_KEYS[@]}]=$provider.$kind.$locator
         completed=$((completed + 1))
         rig_progress_result succeeded "retire $provider:$kind.$id" declaration
       else
@@ -11436,10 +11457,14 @@ rig_command_apply_impl() {
   done
   rig_sudo_cleanup
   [ "$dry_run" -eq 1 ] || rig_sudo_guard || return
-  if [ "$dry_run" -eq 0 ] && [ "$operational_failure" -eq 0 ] && [ "$resource_total" -gt 0 ]; then
+  # A failure elsewhere in the run withholds retirement, never the record of
+  # what did complete: the receipt merges this run into the estate.
+  if [ "$dry_run" -eq 0 ] && [ "$resource_total" -gt 0 ]; then
     rig_write_resource_receipt "$RIG_RESOLVED_PLATFORM" || {
       rig_fail 'cannot update resource reconciliation receipt' || return
     }
+    rig_receipt_gaps || return
+    rig_receipt_gap_warning
   fi
   rig_progress_finish
   printf 'Summary: planned=%s completed=%s failed=%s skipped=%s\n' \
@@ -12121,6 +12146,70 @@ rig_history_print() {
     index=$((index + 1))
   done
   rig_table_print
+}
+
+# A selected service, scheduled job or firewall restriction whose latest
+# recorded apply succeeded but which the resource receipt does not record is
+# unreceipted: Rig would neither observe it as managed outside the selection
+# nor retire it once its declaration leaves the catalogue. Unavailable history
+# or an unreadable receipt is reported elsewhere, so it yields no gaps here.
+# This projection reloads the ledger; it does not consume transaction-local copies.
+# shellcheck disable=SC2031
+rig_receipt_gaps() {
+  local receipt rows section kind id provider locator key index applied
+  local row_provider row_kind row_id row_locator row_extra
+  RIG_RECEIPT_GAPS=()
+  RIG_RECEIPT_REPAIR=
+  rig_history_load "$RIG_RESOLVED_PLATFORM" || return 0
+  [ "${#RIG_HISTORY_KEYS[@]}" -gt 0 ] || return 0
+  rig_resource_receipt_path "$RIG_RESOLVED_PLATFORM" || return 0
+  receipt=$RIG_VALUE
+  rows=$'\n'
+  if [ -e "$receipt" ]; then
+    [ -f "$receipt" ] && [ -r "$receipt" ] || return 0
+    while IFS=$'\t' read -r row_provider row_kind row_id row_locator row_extra ||
+      [ -n "$row_provider$row_kind$row_id$row_locator$row_extra" ]; do
+      rows=$rows$row_provider$'\t'$row_kind$'\t'$row_locator$'\n'
+    done <"$receipt"
+  fi
+  for section in "${RIG_SELECTED_RESOURCE_SECTIONS[@]+"${RIG_SELECTED_RESOURCE_SECTIONS[@]}"}"; do
+    kind=${section%%.*}
+    id=${section#*.}
+    case "$kind" in service|scheduled-job|firewall) ;; *) continue ;; esac
+    rig_get_value "$section" provider || return 2
+    provider=$RIG_VALUE
+    rig_get_value "$section" locator || return 2
+    locator=$RIG_VALUE
+    key=$kind:$id$'\t'$provider
+    applied=0
+    index=0
+    while [ "$index" -lt "${#RIG_HISTORY_KEYS[@]}" ]; do
+      if [ "${RIG_HISTORY_KEYS[$index]}" = "$key" ]; then
+        [ "${RIG_HISTORY_STATUSES[$index]}" -ne 0 ] || applied=1
+        break
+      fi
+      index=$((index + 1))
+    done
+    [ "$applied" -eq 1 ] || continue
+    case "$rows" in *$'\n'"$provider"$'\t'"$kind"$'\t'"$locator"$'\n'*) continue ;; esac
+    RIG_RECEIPT_GAPS[${#RIG_RECEIPT_GAPS[@]}]=$kind:$id
+  done
+  [ "${#RIG_RECEIPT_GAPS[@]}" -gt 0 ] || return 0
+  RIG_RECEIPT_REPAIR="rig apply --profile $RIG_RESOLVED_PROFILE --scope resources"
+  for key in "${RIG_RECEIPT_GAPS[@]}"; do
+    RIG_RECEIPT_REPAIR="$RIG_RECEIPT_REPAIR --target $key"
+  done
+}
+
+rig_receipt_gap_warning() {
+  local count noun names
+  count=${#RIG_RECEIPT_GAPS[@]}
+  [ "$count" -gt 0 ] || return 0
+  noun=resources
+  [ "$count" -ne 1 ] || noun=resource
+  names=${RIG_RECEIPT_GAPS[*]}
+  printf 'rig: warning: the resource receipt lacks %s applied %s (%s); repair: %s\n' \
+    "$count" "$noun" "${names// /, }" "$RIG_RECEIPT_REPAIR" >&2
 }
 # rig-module: 26-retired-applications
 # shellcheck shell=bash

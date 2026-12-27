@@ -1000,6 +1000,7 @@ rig_command_apply_impl() {
     fi
     index=$((index + 1))
   done
+  RIG_RETIRED_RESOURCE_KEYS=()
   index=0
   while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
     [ "$dry_run" -eq 1 ] || rig_sudo_guard || return
@@ -1025,6 +1026,7 @@ rig_command_apply_impl() {
       native_status=$?
       if [ "$native_status" -eq 0 ]; then
         printf '%s\t%s\t%s\tcompleted\tretired:%s\tdeclaration\n' "$id" "$kind" "$provider" "$locator"
+        RIG_RETIRED_RESOURCE_KEYS[${#RIG_RETIRED_RESOURCE_KEYS[@]}]=$provider.$kind.$locator
         completed=$((completed + 1))
         rig_progress_result succeeded "retire $provider:$kind.$id" declaration
       else
@@ -1038,10 +1040,14 @@ rig_command_apply_impl() {
   done
   rig_sudo_cleanup
   [ "$dry_run" -eq 1 ] || rig_sudo_guard || return
-  if [ "$dry_run" -eq 0 ] && [ "$operational_failure" -eq 0 ] && [ "$resource_total" -gt 0 ]; then
+  # A failure elsewhere in the run withholds retirement, never the record of
+  # what did complete: the receipt merges this run into the estate.
+  if [ "$dry_run" -eq 0 ] && [ "$resource_total" -gt 0 ]; then
     rig_write_resource_receipt "$RIG_RESOLVED_PLATFORM" || {
       rig_fail 'cannot update resource reconciliation receipt' || return
     }
+    rig_receipt_gaps || return
+    rig_receipt_gap_warning
   fi
   rig_progress_finish
   printf 'Summary: planned=%s completed=%s failed=%s skipped=%s\n' \

@@ -57,6 +57,7 @@ Run `rig help COMMAND` or `rig COMMAND --help` for options and exact arguments.
 
 ### Changed and removed
 
+- The resource receipt no longer loses resources Rig still runs. Every live apply with resource work records the resources it completed and keeps every earlier entry it did not retire, so a failure anywhere in the run, which previously withheld the whole receipt, and a targeted apply, which previously dropped entries for declarations removed from the catalogue without retiring them, both leave it whole. `rig doctor` warns about each selected service, scheduled job or firewall restriction the apply history shows applied but the receipt lacks, and prints a `Receipt repair` command (JSON `receipt_repair`); a live apply prints the same warning.
 - A uv tool installs against a uv-managed Python by default (`--python-preference only-managed`), so a Homebrew Python upgrade cannot strand it. A declaration pins a version with `install.arguments = ["--python", "3.14"]` and opts out with its own `--python-preference`, `--managed-python` or `--no-managed-python`. `rig doctor` reports a uv tool whose interpreter has gone as `drifted (interpreter-missing)` with action `reinstall-with-rig-apply`, and `rig apply` reinstalls it.
 - Configuration identities remain lowercase ASCII regardless of the host's collation locale, including macOS Bash 3.2.
 - Supported declaration kinds share one parser registry, with mechanical checks keeping the setup-item guide and canonical table specification aligned.

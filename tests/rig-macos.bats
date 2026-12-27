@@ -202,7 +202,8 @@ run_rig() {
   grep -F 'defaults <write> <NSGlobalDomain> <AppleInterfaceStyleSwitchesAutomatically> <-bool> <true>' "$MACOS_LOG"
   ! grep -F 'dockutil <--remove>' "$MACOS_LOG" || false
   ! grep -F 'killall <Dock>' "$MACOS_LOG" || false
-  [ ! -e "$BATS_TEST_TMPDIR/state/resources/macos.tsv" ]
+  # Settings and Dock layouts are never receipted, so the update records nothing.
+  [ ! -s "$BATS_TEST_TMPDIR/state/resources/macos.tsv" ]
 }
 
 @test "built-in application inventory excludes wrapped mobile bundles" {

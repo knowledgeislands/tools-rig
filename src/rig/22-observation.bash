@@ -1936,7 +1936,7 @@ rig_command_doctor() {
   local index section_name state detail port owner action skill authority format information config_finding config_loaded
   local verbose profile_seen format_seen checks_passed checks_skipped checks_total checks_coverage
 
-  local unmanaged_requested removal_findings warnings warning_count declaration managers
+  local unmanaged_requested removal_findings warnings warning_count declaration managers gap
   unmanaged_requested=0
   removal_findings=
   warnings=
@@ -2177,9 +2177,18 @@ rig_command_doctor() {
   fi
   RIG_APPLY_FAILURE_KEYS=(); RIG_APPLY_FAILURE_TIMES=(); RIG_APPLY_FAILURE_STATUSES=(); RIG_APPLY_FAILURE_AGES=()
   RIG_APPLY_HISTORY_UNAVAILABLE=
+  RIG_RECEIPT_GAPS=()
+  RIG_RECEIPT_REPAIR=
   if [ "$config_loaded" -eq 1 ]; then
     rig_history_project || return
     findings=$((findings + ${#RIG_APPLY_FAILURE_KEYS[@]}))
+    # An applied resource missing from the receipt is not unhealthy now, but
+    # Rig could no longer retire it once its declaration leaves the catalogue.
+    rig_receipt_gaps || return
+    for gap in "${RIG_RECEIPT_GAPS[@]+"${RIG_RECEIPT_GAPS[@]}"}"; do
+      warnings="${warnings}${warnings:+$'\n'}  ${gap/:/.}: unreceipted (applied-per-history); owner=rig; action=run-receipt-repair"
+      warning_count=$((warning_count + 1))
+    done
   elif ! rig_history_load "$RIG_RESOLVED_PLATFORM"; then
     RIG_APPLY_HISTORY_UNAVAILABLE=$RIG_HISTORY_ERROR
   fi
@@ -2224,6 +2233,13 @@ rig_command_doctor() {
     printf ',"summary":{"findings":%s,"present":%s,"catalogue_only":%s,"incompatible_platform":%s}' \
       "$findings" "$RIG_DOCTOR_PRESENT" "$RIG_DOCTOR_CATALOGUE_ONLY" "$incompatible"
     printf ',"historical_failure_count":%s' "${#RIG_APPLY_FAILURE_KEYS[@]}"
+    printf ',"receipt_repair":'
+    if [ -n "$RIG_RECEIPT_REPAIR" ]; then
+      rig_json_escape "$RIG_RECEIPT_REPAIR"
+      printf '"%s"' "$RIG_VALUE"
+    else
+      printf null
+    fi
     printf ',"findings":{"configuration":'
     rig_json_lines "$config_finding"
     printf ',"xdg":'
@@ -2293,6 +2309,9 @@ rig_command_doctor() {
   fi
   if [ -n "$warnings" ]; then
     printf 'Warnings:\n%s\n' "$warnings"
+  fi
+  if [ -n "$RIG_RECEIPT_REPAIR" ]; then
+    printf 'Receipt repair (re-applies only these resources; retires nothing):\n  %s\n' "$RIG_RECEIPT_REPAIR"
   fi
   if [ -n "$information" ]; then
     printf 'Information:\n%s\n' "$information"

@@ -347,3 +347,67 @@ rig_history_print() {
   done
   rig_table_print
 }
+
+# A selected service, scheduled job or firewall restriction whose latest
+# recorded apply succeeded but which the resource receipt does not record is
+# unreceipted: Rig would neither observe it as managed outside the selection
+# nor retire it once its declaration leaves the catalogue. Unavailable history
+# or an unreadable receipt is reported elsewhere, so it yields no gaps here.
+# This projection reloads the ledger; it does not consume transaction-local copies.
+# shellcheck disable=SC2031
+rig_receipt_gaps() {
+  local receipt rows section kind id provider locator key index applied
+  local row_provider row_kind row_id row_locator row_extra
+  RIG_RECEIPT_GAPS=()
+  RIG_RECEIPT_REPAIR=
+  rig_history_load "$RIG_RESOLVED_PLATFORM" || return 0
+  [ "${#RIG_HISTORY_KEYS[@]}" -gt 0 ] || return 0
+  rig_resource_receipt_path "$RIG_RESOLVED_PLATFORM" || return 0
+  receipt=$RIG_VALUE
+  rows=$'\n'
+  if [ -e "$receipt" ]; then
+    [ -f "$receipt" ] && [ -r "$receipt" ] || return 0
+    while IFS=$'\t' read -r row_provider row_kind row_id row_locator row_extra ||
+      [ -n "$row_provider$row_kind$row_id$row_locator$row_extra" ]; do
+      rows=$rows$row_provider$'\t'$row_kind$'\t'$row_locator$'\n'
+    done <"$receipt"
+  fi
+  for section in "${RIG_SELECTED_RESOURCE_SECTIONS[@]+"${RIG_SELECTED_RESOURCE_SECTIONS[@]}"}"; do
+    kind=${section%%.*}
+    id=${section#*.}
+    case "$kind" in service|scheduled-job|firewall) ;; *) continue ;; esac
+    rig_get_value "$section" provider || return 2
+    provider=$RIG_VALUE
+    rig_get_value "$section" locator || return 2
+    locator=$RIG_VALUE
+    key=$kind:$id$'\t'$provider
+    applied=0
+    index=0
+    while [ "$index" -lt "${#RIG_HISTORY_KEYS[@]}" ]; do
+      if [ "${RIG_HISTORY_KEYS[$index]}" = "$key" ]; then
+        [ "${RIG_HISTORY_STATUSES[$index]}" -ne 0 ] || applied=1
+        break
+      fi
+      index=$((index + 1))
+    done
+    [ "$applied" -eq 1 ] || continue
+    case "$rows" in *$'\n'"$provider"$'\t'"$kind"$'\t'"$locator"$'\n'*) continue ;; esac
+    RIG_RECEIPT_GAPS[${#RIG_RECEIPT_GAPS[@]}]=$kind:$id
+  done
+  [ "${#RIG_RECEIPT_GAPS[@]}" -gt 0 ] || return 0
+  RIG_RECEIPT_REPAIR="rig apply --profile $RIG_RESOLVED_PROFILE --scope resources"
+  for key in "${RIG_RECEIPT_GAPS[@]}"; do
+    RIG_RECEIPT_REPAIR="$RIG_RECEIPT_REPAIR --target $key"
+  done
+}
+
+rig_receipt_gap_warning() {
+  local count noun names
+  count=${#RIG_RECEIPT_GAPS[@]}
+  [ "$count" -gt 0 ] || return 0
+  noun=resources
+  [ "$count" -ne 1 ] || noun=resource
+  names=${RIG_RECEIPT_GAPS[*]}
+  printf 'rig: warning: the resource receipt lacks %s applied %s (%s); repair: %s\n' \
+    "$count" "$noun" "${names// /, }" "$RIG_RECEIPT_REPAIR" >&2
+}

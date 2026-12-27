@@ -478,7 +478,10 @@ the resolved
 adds its
 .B findings
 grouped by origin and its
-.BR information .
+.BR information ,
+and
+.B receipt_repair
+holds the targeted apply that would refill the resource receipt, or null.
 A field named
 .BR detail ", a " findings " entry, or an " information " entry"
 is human-facing text and is the only place a local path may appear; no other
@@ -496,9 +499,12 @@ A failure skips only dependent work; independent work continues. A
 resource-local preflight finding produces a failed row and prevents only that
 resource from being invoked. Shared configuration, trust, executable,
 platform, and receipt-boundary failures stop the plan before mutation. The
-atomic resource receipt advances only after the complete resource plan
-succeeds, and stale retirement is withheld after any selected resource
-failure. The report identifies declaration scope before execution.
+atomic resource receipt records every resource the run completed and keeps
+every earlier entry it did not retire, even when another resource fails;
+stale retirement is withheld after any selected resource failure. A live
+apply warns when the apply history shows a selected service, scheduled job or
+firewall restriction applied but the receipt lacks it, and names the targeted
+repair command. The report identifies declaration scope before execution.
 Explicit application CLI companions are checked after their installer succeeds.
 A missing provider-owned companion can trigger a native cask reinstall;
 a link-owned companion creates only a missing command link. Conflicting paths
