@@ -140,10 +140,6 @@ _Verify:_ Native-provider fixtures cover the existing kind matrix, mas aliases a
 
 _Evidence:_ `rig_validate_binding_adapter`, `rig_validate_version_policy`, `rig_validate_signed_release`, `rig_observe_release_version` and `rig_apply_homebrew_minimum`; `tests/rig-signed-release.bats` plus the existing provider, lifecycle and mas fixtures.
 
-### RIG-CONF-014 — ~~Publication fields~~ (deprecated)
-
-Retired with `rig publish`. A `[publication.ID]` table is no longer an accepted identity and fails to load; `rig export --profile NAME --output DIRECTORY [--title TEXT] [--base-url URL]` carries the same values as arguments under [RIG-PUB-007](publishing.md#rig-pub-007--export-parameters). The serial stays claimed and is never reused.
-
 ### RIG-CONF-015 — Extension action fields
 
 Schema 1 action tables MUST require string `mode` and `description` and MAY contain `platforms`, `arguments`, `allowed-arguments`, and `resource-kinds` string arrays and string `argument-policy`. The provider named by the table identity MUST be an explicitly declared external provider. Mode MUST be `observe` or `mutate`. `argument-policy` defaults to `rig`, MAY be `provider`, and MUST NOT be combined with `allowed-arguments` when set to `provider`. `resource-kinds` accepts only supported managed-resource kinds, requires provider argument policy, and remains validated resource-selection metadata. Action metadata MUST remain inert; there is no public generic action dispatcher. Built-in provider operations MUST NOT require action tables.
@@ -315,3 +311,7 @@ _Conformance:_ conforming
 _Verify:_ Bats fixtures reject a wrong provider, a non-macOS platform, an empty or repeated item, an unknown item or tool, an invalid domain or autosave name and a non-boolean `visible`, each with an empty native-command log, and filter linked items by profile and platform.
 
 _Evidence:_ `rig_validate_menu_bar`, `rig_validate_menu_bar_item` and the `boolean` field type enforce the declaration; `rig_dock_resolve_items` filters items for both Dock and menu bar layouts; `tests/rig-menu-bar.bats` covers validation and filtering.
+
+## Reserved
+
+- RIG-CONF-014

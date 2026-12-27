@@ -200,14 +200,6 @@ _Evidence:_ `rig_progress_footer_render`, `rig_progress_suspend`, `rig_progress_
 
 ## Declared provider actions
 
-### RIG-ORCH-012 — ~~Explicit action dispatch~~ (deprecated)
-
-The public generic action runner is withdrawn. Native tools own imperative operations; retained internal helpers and validated action metadata do not create a supported CLI entry point.
-
-### RIG-ORCH-013 — ~~Bounded caller arguments~~ (deprecated)
-
-The public generic action runner is withdrawn. Native tools own imperative operations; retained internal helpers and validated action metadata do not create a supported CLI entry point.
-
 ## Operational resources
 
 ### RIG-ORCH-020 — Resource profile resolution
@@ -229,10 +221,6 @@ _Conformance:_ conforming
 _Verify:_ Recording-provider Bats tests assert exact verbs, identities, repeated key order, metacharacter and leading-dash boundaries, default fields, capability rejection, observation tokens, and native failure detail.
 
 _Evidence:_ `rig_append_resource_fields`, `rig_prepare_resource_invocation`, `rig_observe_resource`, `rig_apply_resource`, and `rig_retire_resource` implement the external protocol; `resource status and dry-run use literal provider records without mutation` and `resource apply records managed identities and retires deleted declarations` compare its literal records and outcomes.
-
-### RIG-ORCH-022 — ~~Resource-aware actions~~ (deprecated)
-
-The public generic action runner is withdrawn. Native tools own imperative operations; retained internal helpers and validated action metadata do not create a supported CLI entry point.
 
 ### RIG-ORCH-023 — Built-in macOS resource adapters
 
@@ -503,3 +491,7 @@ _Conformance:_ conforming
 _Verify:_ Isolated Bats fixtures with Homebrew, `launchctl` and `ps` stubs prove a stale finding that leaves doctor read-only, no finding for a fresh, unlinked or unobservable service, a graceful restart in an attended and an unattended upgrade, an idempotent repeat, a dry-run plan for a stale service and for a service whose tool is about to upgrade, and a failed bootstrap reported and failing the run.
 
 _Evidence:_ `rig_tool_changed_epoch`, `rig_process_age_seconds`, `rig_service_restartable` and `rig_service_stale` observe staleness; `rig_launchd_restart` and `rig_lifecycle_restart_services` repair it; `tests/rig-service-currency.bats` covers the clause.
+
+## Reserved
+
+- RIG-ORCH-012, RIG-ORCH-013, RIG-ORCH-022
