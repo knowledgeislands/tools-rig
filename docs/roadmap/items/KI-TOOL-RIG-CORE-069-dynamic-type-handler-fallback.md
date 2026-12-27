@@ -34,6 +34,32 @@ The [toml-review run](/Users/krisbrown/.local/state/ki/agents/chezmoi/toml-revie
 - **In:** naming a failure's cause in `rig apply` and `rig doctor`, such as `undeclared-content-type` when an extension resolves only to a dynamic `dyn.*` type and assignment fails, with its tests and a line in the [default applications guide](../../guides/user/default-applications.md).
 - **Out:** any fallback or other new way of assigning a handler, and any apply or handler write on `sol` or `terra`.
 
+## Pull
+
+### Approach
+
+Where a handler assignment fails for an extension that resolves only to a dynamic type, report `undeclared-content-type` in `rig apply` and `rig doctor`, with no success receipt. Files: `src/rig/29-default-applications.bash`, `tests/rig-default-applications.bats`, the default applications guide and changelog, and the regenerated `bin/rig`.
+
+### Acceptance
+
+A test through the bridge fixture shows both commands naming the cause, and the full gate in [Develop Rig](../../guides/developer/_index.md#verify-the-repository) passes. No live handler apply is part of delivery.
+
+### Dependencies
+
+None.
+
+### Open questions
+
+Kris's approval of the plan before the record is Ready.
+
+### Repositories
+
+tools-rig.
+
+### Package
+
+Held by the owner until the plan is approved.
+
 ## Discussion
 
 The scope is now only naming the cause. What follows about a fallback, a probe or a setter route is history.
