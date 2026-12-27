@@ -144,6 +144,7 @@ RIG_HANDLER_CONFIRMATION=
 RIG_HANDLER_CONFIRMATION_BUDGET=0
 RIG_APPLY_TARGETS=()
 RIG_APPLY_DIRECT=()
+RIG_APPLY_RETIRE_TARGETS=()
 RIG_ARGUMENTS=()
 
 print_help() {
@@ -186,7 +187,7 @@ rig_command_options() {
     status) printf '%s\n' '--profile|NAME|Select a profile.|profile name|' '--problems||Show only entries needing attention.||' '--unmanaged||Include observed items not declared by an installation.||' '--retired||Include private, informational retired-application evidence.||' '--format|FORMAT|Choose text or JSON output.|text json|' '--json||Print JSON output; the same as --format json.||' ;;
     remove) printf '%s\n' '--profile|NAME|Select a profile.|profile name|' '--target|ID|Limit to one declared removal.||' '--dry-run||Preview native removals; this is the default.|||-n' '--apply||Confirm the displayed preview before native uninstall.||' '--format|FORMAT|Choose text or JSON output.|text json|' '--json||Print JSON output; the same as --format json.||' ;;
     doctor) printf '%s\n' '--profile|NAME|Select a profile.|profile name|' '--unmanaged||Include undeclared inventory as information.||' '--verbose||Include runtime and configuration diagnostics.||' '--format|FORMAT|Choose text or JSON output.|text json|' '--json||Print JSON output; the same as --format json.||' ;;
-    apply) printf '%s\n' '--profile|NAME|Select a profile.|profile name|' '--scope|SCOPE|Restrict to tools, skills, resources, or all.|tools skills resources all|' '--target|ID|Apply one selected entry; repeat for several targets.||' '--dry-run||Print the plan without invoking providers.|||-n' '--sudo||Authorise and refresh native sudo for this attended run.||' '--format|FORMAT|Choose text or JSON output.|text json|' '--json||Print JSON output; the same as --format json.||' ;;
+    apply) printf '%s\n' '--profile|NAME|Select a profile.|profile name|' '--scope|SCOPE|Restrict to tools, skills, resources, or all.|tools skills resources all|' '--target|ID|Apply one selected or retire-pending entry; repeat for several targets.||' '--dry-run||Print the plan without invoking providers.|||-n' '--sudo||Authorise and refresh native sudo for this attended run.||' '--format|FORMAT|Choose text or JSON output.|text json|' '--json||Print JSON output; the same as --format json.||' ;;
     upgrade) printf '%s\n' '--profile|NAME|Select a profile.|profile name|' '--dry-run||Print the plan without invoking providers.|||-n' '--unattended||Give native stdin EOF, skip App Store upgrades, and record outcomes.||' '--format|FORMAT|Choose text or JSON output.|text json|' '--json||Print JSON output; the same as --format json.||' ;;
     capture) printf '%s\n' '--provider|NAME|Select an inventory provider.|homebrew|' '--profile|NAME|Select the profile for proposed membership.|profile name|' '--dry-run||Inspect and preview without writing a proposal.|||-n' '--output|PATH|Write a new proposal outside active configuration.|path|' '--category|ID|Declare the category for selected items.|category id|' '--purpose|TEXT|Declare the purpose for selected items.|text|' '--rationale|TEXT|Declare the rationale for selected items.|text|' ;;
     export) printf '%s\n' '--profile|NAME|Select the view profile to export.|profile name|required' '--output|DIRECTORY|Write the public data tree here.|directory|required' '--title|TEXT|Set the exported document title.|title|' '--base-url|URL|Set the published document canonical URL.|url|' ;;
@@ -10016,6 +10017,22 @@ rig_doctor_native_availability() {
   done
 }
 
+
+# A retire-pending row names the one targeted apply that retires it. When the
+# selection reuses its identity at a new locator, that target would reconcile
+# the new declaration instead, so the row keeps the whole-apply action.
+rig_retire_pending_action() {
+  local kind id
+
+  kind=$1
+  id=$2
+  RIG_VALUE=review-then-run-rig-apply
+  rig_array_contains "$kind.$id" "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}" &&
+    return 0
+  RIG_VALUE="review-then-run: rig apply --profile $RIG_RESOLVED_PROFILE --scope resources"
+  [ "$kind" != firewall ] || RIG_VALUE="$RIG_VALUE --sudo"
+  RIG_VALUE="$RIG_VALUE --target $kind:$id"
+}
 rig_command_doctor() {
   local profile findings incompatible xdg_findings tool_findings resource_findings port_findings skill_findings
   local environment_checks=0
@@ -10161,7 +10178,8 @@ rig_command_doctor() {
   fi
   index=0
   while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
-    resource_findings="${resource_findings}  ${RIG_STALE_RESOURCE_KINDS[$index]}.${RIG_STALE_RESOURCE_IDS[$index]}: drifted (retire-pending); owner=${RIG_STALE_RESOURCE_PROVIDERS[$index]}; action=review-then-run-rig-apply"$'\n'
+    rig_retire_pending_action "${RIG_STALE_RESOURCE_KINDS[$index]}" "${RIG_STALE_RESOURCE_IDS[$index]}"
+    resource_findings="${resource_findings}  ${RIG_STALE_RESOURCE_KINDS[$index]}.${RIG_STALE_RESOURCE_IDS[$index]}: drifted (retire-pending); owner=${RIG_STALE_RESOURCE_PROVIDERS[$index]}; action=$RIG_VALUE"$'\n'
     findings=$((findings + 1))
     index=$((index + 1))
   done
@@ -10984,12 +11002,65 @@ rig_apply_mark_dependencies() {
   done
 }
 
+# A service, scheduled job or firewall target outside the selection is
+# accepted only when it is retire-pending: the receipt lists it and the
+# catalogue no longer declares it at that locator for this platform. A row the
+# catalogue still declares lies outside the selection, never behind it.
+rig_apply_retire_pending_target() {
+  local target kind id index
+
+  target=$1
+  kind=${target%%:*}
+  id=${target#*:}
+  case "$kind" in
+    service|scheduled-job|firewall)
+      rig_load_resource_receipt "$RIG_RESOLVED_PLATFORM" || return
+      index=0
+      while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
+        [ "${RIG_STALE_RESOURCE_KINDS[$index]}:${RIG_STALE_RESOURCE_IDS[$index]}" != "$target" ] ||
+          return 0
+        index=$((index + 1))
+      done
+      ;;
+  esac
+  syntax_error "unknown target '$target' in profile '$RIG_RESOLVED_PROFILE'"
+  return 2
+}
+
+# Narrow the loaded retirement work to the retire-pending targets this run
+# names, so a targeted apply retires exactly those resources.
+rig_apply_keep_retire_targets() {
+  local index
+  local -a providers kinds ids locators
+
+  providers=()
+  kinds=()
+  ids=()
+  locators=()
+  index=0
+  while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
+    if rig_array_contains "${RIG_STALE_RESOURCE_KINDS[$index]}:${RIG_STALE_RESOURCE_IDS[$index]}" \
+      "${RIG_APPLY_RETIRE_TARGETS[@]+"${RIG_APPLY_RETIRE_TARGETS[@]}"}"; then
+      providers[${#providers[@]}]=${RIG_STALE_RESOURCE_PROVIDERS[$index]}
+      kinds[${#kinds[@]}]=${RIG_STALE_RESOURCE_KINDS[$index]}
+      ids[${#ids[@]}]=${RIG_STALE_RESOURCE_IDS[$index]}
+      locators[${#locators[@]}]=${RIG_STALE_RESOURCE_LOCATORS[$index]}
+    fi
+    index=$((index + 1))
+  done
+  RIG_STALE_RESOURCE_PROVIDERS=("${providers[@]+"${providers[@]}"}")
+  RIG_STALE_RESOURCE_KINDS=("${kinds[@]+"${kinds[@]}"}")
+  RIG_STALE_RESOURCE_IDS=("${ids[@]+"${ids[@]}"}")
+  RIG_STALE_RESOURCE_LOCATORS=("${locators[@]+"${locators[@]}"}")
+}
+
 rig_apply_select_targets() {
   local scope target id section_name owner index
   local -a tools bindings providers skills resources
 
   scope=$1
   RIG_APPLY_DIRECT=()
+  RIG_APPLY_RETIRE_TARGETS=()
   RIG_APPLY_KEEP_TOOLS=()
   RIG_APPLY_KEEP_SKILLS=()
   RIG_APPLY_KEEP_RESOURCES=()
@@ -11035,8 +11106,16 @@ rig_apply_select_targets() {
         ;;
       service:*|scheduled-job:*|setting:*|dock:*|menu-bar:*|default-application:*|firewall:*)
         section_name=${target/:/.}
-        rig_array_contains "$section_name" "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}" ||
-          { syntax_error "unknown target '$target' in profile '$RIG_RESOLVED_PROFILE'"; return 2; }
+        if ! rig_array_contains "$section_name" "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}"; then
+          # A target the selection lacks is still exact when the receipt owes
+          # its retirement: retire that one resource and nothing else.
+          rig_apply_retire_pending_target "$target" || return
+          if [ "$scope" = all ] || [ "$scope" = resources ]; then
+            RIG_APPLY_RETIRE_TARGETS[${#RIG_APPLY_RETIRE_TARGETS[@]}]=$target
+            RIG_APPLY_DIRECT[${#RIG_APPLY_DIRECT[@]}]=$target
+          fi
+          continue
+        fi
         if [ "$scope" = all ] || [ "$scope" = resources ]; then
           rig_apply_mark_resource "$section_name"
           RIG_APPLY_DIRECT[${#RIG_APPLY_DIRECT[@]}]=$target
@@ -11212,7 +11291,8 @@ rig_command_apply_impl() {
   lock_acquired=0
   if { [ "$scope" = resources ] || [ "$scope" = all ]; } && {
     if [ "${#RIG_APPLY_TARGETS[@]}" -gt 0 ]; then
-      [ "${#RIG_RESOURCE_PLAN_SECTIONS[@]}" -gt 0 ]
+      [ "${#RIG_RESOURCE_PLAN_SECTIONS[@]}" -gt 0 ] ||
+        [ "${#RIG_APPLY_RETIRE_TARGETS[@]}" -gt 0 ]
     else
       rig_reconciliation_needed "$RIG_RESOLVED_PLATFORM"
     fi
@@ -11224,10 +11304,7 @@ rig_command_apply_impl() {
     fi
     rig_load_resource_receipt "$RIG_RESOLVED_PLATFORM" || return
     if [ "${#RIG_APPLY_TARGETS[@]}" -gt 0 ]; then
-      RIG_STALE_RESOURCE_PROVIDERS=()
-      RIG_STALE_RESOURCE_KINDS=()
-      RIG_STALE_RESOURCE_IDS=()
-      RIG_STALE_RESOURCE_LOCATORS=()
+      rig_apply_keep_retire_targets
     fi
   fi
   RIG_APPLY_ALLOW_DEFERRED_PROVIDERS=1
@@ -11425,16 +11502,18 @@ rig_command_apply_impl() {
     kind=${RIG_STALE_RESOURCE_KINDS[$index]}
     id=${RIG_STALE_RESOURCE_IDS[$index]}
     locator=${RIG_STALE_RESOURCE_LOCATORS[$index]}
+    rig_apply_row_scope "$kind:$id"
+    row_scope=$RIG_VALUE
     [ "$dry_run" -eq 1 ] || rig_progress_begin "retire $provider:$kind.$id" declaration
     if [ "$operational_failure" -ne 0 ]; then
-      printf '%s\t%s\t%s\tskipped\tblocked-by:resource-failure\tdeclaration\n' "$id" "$kind" "$provider"
+      printf '%s\t%s\t%s\tskipped\tblocked-by:resource-failure\t%s\n' "$id" "$kind" "$provider" "$row_scope"
       skipped=$((skipped + 1))
       [ "$dry_run" -eq 1 ] || rig_progress_result skipped "retire $provider:$kind.$id" declaration
     elif [ "$dry_run" -eq 1 ]; then
-      printf '%s\t%s\t%s\tplanned\tretire:%s\tdeclaration\n' "$id" "$kind" "$provider" "$locator"
+      printf '%s\t%s\t%s\tplanned\tretire:%s\t%s\n' "$id" "$kind" "$provider" "$locator" "$row_scope"
       planned=$((planned + 1))
     elif [ "$kind" = firewall ] && [ "${RIG_SUDO_GRANTED:-0}" -ne 1 ]; then
-      printf '%s\t%s\t%s\tskipped\tadministrator-grant-required\tdeclaration\n' "$id" "$kind" "$provider"
+      printf '%s\t%s\t%s\tskipped\tadministrator-grant-required\t%s\n' "$id" "$kind" "$provider" "$row_scope"
       skipped=$((skipped + 1))
       operational_failure=1
       rig_progress_result skipped "retire $provider:$kind.$id" declaration
@@ -11442,12 +11521,12 @@ rig_command_apply_impl() {
       rig_retire_resource "$provider" "$kind" "$id" "$locator"
       native_status=$?
       if [ "$native_status" -eq 0 ]; then
-        printf '%s\t%s\t%s\tcompleted\tretired:%s\tdeclaration\n' "$id" "$kind" "$provider" "$locator"
+        printf '%s\t%s\t%s\tcompleted\tretired:%s\t%s\n' "$id" "$kind" "$provider" "$locator" "$row_scope"
         RIG_RETIRED_RESOURCE_KEYS[${#RIG_RETIRED_RESOURCE_KEYS[@]}]=$provider.$kind.$locator
         completed=$((completed + 1))
         rig_progress_result succeeded "retire $provider:$kind.$id" declaration
       else
-        printf '%s\t%s\t%s\tfailed\texit:%s\tdeclaration\n' "$id" "$kind" "$provider" "$native_status"
+        printf '%s\t%s\t%s\tfailed\texit:%s\t%s\n' "$id" "$kind" "$provider" "$native_status" "$row_scope"
         failed=$((failed + 1))
         operational_failure=1
         rig_progress_result failed "retire $provider:$kind.$id" declaration

@@ -1930,6 +1930,22 @@ rig_doctor_native_availability() {
   done
 }
 
+
+# A retire-pending row names the one targeted apply that retires it. When the
+# selection reuses its identity at a new locator, that target would reconcile
+# the new declaration instead, so the row keeps the whole-apply action.
+rig_retire_pending_action() {
+  local kind id
+
+  kind=$1
+  id=$2
+  RIG_VALUE=review-then-run-rig-apply
+  rig_array_contains "$kind.$id" "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}" &&
+    return 0
+  RIG_VALUE="review-then-run: rig apply --profile $RIG_RESOLVED_PROFILE --scope resources"
+  [ "$kind" != firewall ] || RIG_VALUE="$RIG_VALUE --sudo"
+  RIG_VALUE="$RIG_VALUE --target $kind:$id"
+}
 rig_command_doctor() {
   local profile findings incompatible xdg_findings tool_findings resource_findings port_findings skill_findings
   local environment_checks=0
@@ -2075,7 +2091,8 @@ rig_command_doctor() {
   fi
   index=0
   while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
-    resource_findings="${resource_findings}  ${RIG_STALE_RESOURCE_KINDS[$index]}.${RIG_STALE_RESOURCE_IDS[$index]}: drifted (retire-pending); owner=${RIG_STALE_RESOURCE_PROVIDERS[$index]}; action=review-then-run-rig-apply"$'\n'
+    rig_retire_pending_action "${RIG_STALE_RESOURCE_KINDS[$index]}" "${RIG_STALE_RESOURCE_IDS[$index]}"
+    resource_findings="${resource_findings}  ${RIG_STALE_RESOURCE_KINDS[$index]}.${RIG_STALE_RESOURCE_IDS[$index]}: drifted (retire-pending); owner=${RIG_STALE_RESOURCE_PROVIDERS[$index]}; action=$RIG_VALUE"$'\n'
     findings=$((findings + 1))
     index=$((index + 1))
   done

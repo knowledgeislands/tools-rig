@@ -567,12 +567,65 @@ rig_apply_mark_dependencies() {
   done
 }
 
+# A service, scheduled job or firewall target outside the selection is
+# accepted only when it is retire-pending: the receipt lists it and the
+# catalogue no longer declares it at that locator for this platform. A row the
+# catalogue still declares lies outside the selection, never behind it.
+rig_apply_retire_pending_target() {
+  local target kind id index
+
+  target=$1
+  kind=${target%%:*}
+  id=${target#*:}
+  case "$kind" in
+    service|scheduled-job|firewall)
+      rig_load_resource_receipt "$RIG_RESOLVED_PLATFORM" || return
+      index=0
+      while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
+        [ "${RIG_STALE_RESOURCE_KINDS[$index]}:${RIG_STALE_RESOURCE_IDS[$index]}" != "$target" ] ||
+          return 0
+        index=$((index + 1))
+      done
+      ;;
+  esac
+  syntax_error "unknown target '$target' in profile '$RIG_RESOLVED_PROFILE'"
+  return 2
+}
+
+# Narrow the loaded retirement work to the retire-pending targets this run
+# names, so a targeted apply retires exactly those resources.
+rig_apply_keep_retire_targets() {
+  local index
+  local -a providers kinds ids locators
+
+  providers=()
+  kinds=()
+  ids=()
+  locators=()
+  index=0
+  while [ "$index" -lt "${#RIG_STALE_RESOURCE_IDS[@]}" ]; do
+    if rig_array_contains "${RIG_STALE_RESOURCE_KINDS[$index]}:${RIG_STALE_RESOURCE_IDS[$index]}" \
+      "${RIG_APPLY_RETIRE_TARGETS[@]+"${RIG_APPLY_RETIRE_TARGETS[@]}"}"; then
+      providers[${#providers[@]}]=${RIG_STALE_RESOURCE_PROVIDERS[$index]}
+      kinds[${#kinds[@]}]=${RIG_STALE_RESOURCE_KINDS[$index]}
+      ids[${#ids[@]}]=${RIG_STALE_RESOURCE_IDS[$index]}
+      locators[${#locators[@]}]=${RIG_STALE_RESOURCE_LOCATORS[$index]}
+    fi
+    index=$((index + 1))
+  done
+  RIG_STALE_RESOURCE_PROVIDERS=("${providers[@]+"${providers[@]}"}")
+  RIG_STALE_RESOURCE_KINDS=("${kinds[@]+"${kinds[@]}"}")
+  RIG_STALE_RESOURCE_IDS=("${ids[@]+"${ids[@]}"}")
+  RIG_STALE_RESOURCE_LOCATORS=("${locators[@]+"${locators[@]}"}")
+}
+
 rig_apply_select_targets() {
   local scope target id section_name owner index
   local -a tools bindings providers skills resources
 
   scope=$1
   RIG_APPLY_DIRECT=()
+  RIG_APPLY_RETIRE_TARGETS=()
   RIG_APPLY_KEEP_TOOLS=()
   RIG_APPLY_KEEP_SKILLS=()
   RIG_APPLY_KEEP_RESOURCES=()
@@ -618,8 +671,16 @@ rig_apply_select_targets() {
         ;;
       service:*|scheduled-job:*|setting:*|dock:*|menu-bar:*|default-application:*|firewall:*)
         section_name=${target/:/.}
-        rig_array_contains "$section_name" "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}" ||
-          { syntax_error "unknown target '$target' in profile '$RIG_RESOLVED_PROFILE'"; return 2; }
+        if ! rig_array_contains "$section_name" "${RIG_RESOURCE_PLAN_SECTIONS[@]+"${RIG_RESOURCE_PLAN_SECTIONS[@]}"}"; then
+          # A target the selection lacks is still exact when the receipt owes
+          # its retirement: retire that one resource and nothing else.
+          rig_apply_retire_pending_target "$target" || return
+          if [ "$scope" = all ] || [ "$scope" = resources ]; then
+            RIG_APPLY_RETIRE_TARGETS[${#RIG_APPLY_RETIRE_TARGETS[@]}]=$target
+            RIG_APPLY_DIRECT[${#RIG_APPLY_DIRECT[@]}]=$target
+          fi
+          continue
+        fi
         if [ "$scope" = all ] || [ "$scope" = resources ]; then
           rig_apply_mark_resource "$section_name"
           RIG_APPLY_DIRECT[${#RIG_APPLY_DIRECT[@]}]=$target
@@ -795,7 +856,8 @@ rig_command_apply_impl() {
   lock_acquired=0
   if { [ "$scope" = resources ] || [ "$scope" = all ]; } && {
     if [ "${#RIG_APPLY_TARGETS[@]}" -gt 0 ]; then
-      [ "${#RIG_RESOURCE_PLAN_SECTIONS[@]}" -gt 0 ]
+      [ "${#RIG_RESOURCE_PLAN_SECTIONS[@]}" -gt 0 ] ||
+        [ "${#RIG_APPLY_RETIRE_TARGETS[@]}" -gt 0 ]
     else
       rig_reconciliation_needed "$RIG_RESOLVED_PLATFORM"
     fi
@@ -807,10 +869,7 @@ rig_command_apply_impl() {
     fi
     rig_load_resource_receipt "$RIG_RESOLVED_PLATFORM" || return
     if [ "${#RIG_APPLY_TARGETS[@]}" -gt 0 ]; then
-      RIG_STALE_RESOURCE_PROVIDERS=()
-      RIG_STALE_RESOURCE_KINDS=()
-      RIG_STALE_RESOURCE_IDS=()
-      RIG_STALE_RESOURCE_LOCATORS=()
+      rig_apply_keep_retire_targets
     fi
   fi
   RIG_APPLY_ALLOW_DEFERRED_PROVIDERS=1
@@ -1008,16 +1067,18 @@ rig_command_apply_impl() {
     kind=${RIG_STALE_RESOURCE_KINDS[$index]}
     id=${RIG_STALE_RESOURCE_IDS[$index]}
     locator=${RIG_STALE_RESOURCE_LOCATORS[$index]}
+    rig_apply_row_scope "$kind:$id"
+    row_scope=$RIG_VALUE
     [ "$dry_run" -eq 1 ] || rig_progress_begin "retire $provider:$kind.$id" declaration
     if [ "$operational_failure" -ne 0 ]; then
-      printf '%s\t%s\t%s\tskipped\tblocked-by:resource-failure\tdeclaration\n' "$id" "$kind" "$provider"
+      printf '%s\t%s\t%s\tskipped\tblocked-by:resource-failure\t%s\n' "$id" "$kind" "$provider" "$row_scope"
       skipped=$((skipped + 1))
       [ "$dry_run" -eq 1 ] || rig_progress_result skipped "retire $provider:$kind.$id" declaration
     elif [ "$dry_run" -eq 1 ]; then
-      printf '%s\t%s\t%s\tplanned\tretire:%s\tdeclaration\n' "$id" "$kind" "$provider" "$locator"
+      printf '%s\t%s\t%s\tplanned\tretire:%s\t%s\n' "$id" "$kind" "$provider" "$locator" "$row_scope"
       planned=$((planned + 1))
     elif [ "$kind" = firewall ] && [ "${RIG_SUDO_GRANTED:-0}" -ne 1 ]; then
-      printf '%s\t%s\t%s\tskipped\tadministrator-grant-required\tdeclaration\n' "$id" "$kind" "$provider"
+      printf '%s\t%s\t%s\tskipped\tadministrator-grant-required\t%s\n' "$id" "$kind" "$provider" "$row_scope"
       skipped=$((skipped + 1))
       operational_failure=1
       rig_progress_result skipped "retire $provider:$kind.$id" declaration
@@ -1025,12 +1086,12 @@ rig_command_apply_impl() {
       rig_retire_resource "$provider" "$kind" "$id" "$locator"
       native_status=$?
       if [ "$native_status" -eq 0 ]; then
-        printf '%s\t%s\t%s\tcompleted\tretired:%s\tdeclaration\n' "$id" "$kind" "$provider" "$locator"
+        printf '%s\t%s\t%s\tcompleted\tretired:%s\t%s\n' "$id" "$kind" "$provider" "$locator" "$row_scope"
         RIG_RETIRED_RESOURCE_KEYS[${#RIG_RETIRED_RESOURCE_KEYS[@]}]=$provider.$kind.$locator
         completed=$((completed + 1))
         rig_progress_result succeeded "retire $provider:$kind.$id" declaration
       else
-        printf '%s\t%s\t%s\tfailed\texit:%s\tdeclaration\n' "$id" "$kind" "$provider" "$native_status"
+        printf '%s\t%s\t%s\tfailed\texit:%s\t%s\n' "$id" "$kind" "$provider" "$native_status" "$row_scope"
         failed=$((failed + 1))
         operational_failure=1
         rig_progress_result failed "retire $provider:$kind.$id" declaration
