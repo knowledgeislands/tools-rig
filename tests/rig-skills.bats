@@ -17,6 +17,11 @@ setup() {
     'if [ "${1:-}" = --version ]; then printf "%s\n" "1.7.0"; exit 0; fi' \
     'printf "%s\n" "$*" >>"$RIG_TEST_SKILLS_LOG"' \
     'if [ "${1:-}" = list ]; then cat "$RIG_TEST_SKILLS_JSON"; exit "${RIG_TEST_SKILLS_EXIT:-0}"; fi' \
+    'if [ "${1:-}" = update ]; then' \
+    '  [ -z "${RIG_TEST_SKILLS_UPDATE_SAYS:-}" ] || printf "%s\n" "$RIG_TEST_SKILLS_UPDATE_SAYS"' \
+    '  [ -z "${RIG_TEST_SKILLS_UPDATED_LOCK:-}" ] || cp "$RIG_TEST_SKILLS_UPDATED_LOCK" "$HOME/.agents/.skill-lock.json"' \
+    '  exit "${RIG_TEST_SKILLS_UPDATE_EXIT:-0}"' \
+    'fi' \
     'exit "${RIG_TEST_SKILLS_EXIT:-0}"' >"$BIN/skills"
   chmod +x "$BIN/skills"
   # The ordering assertions below are portable; launchd is not. A stub keeps the
@@ -195,10 +200,53 @@ write_skill_config() {
   grep -F 'add JuliusBrussee/caveman --global --skill caveman --agent claude-code --agent codex --yes --json' "$SKILLS_LOG"
 
   : >"$SKILLS_LOG"
-  run "$RIG" upgrade
+  write_lock_entries "$TEST_HOME/.agents/.skill-lock.json" aaaa caveman
+  write_lock_entries "$BATS_TEST_TMPDIR/updated-lock.json" bbbb caveman
+  RIG_TEST_SKILLS_UPDATED_LOCK=$BATS_TEST_TMPDIR/updated-lock.json run "$RIG" upgrade
   [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tcompleted\tupgrade' || false
   grep -F 'update caveman --global --yes' "$SKILLS_LOG"
   ! grep -E 'remove|rm|clean' "$SKILLS_LOG" || false
+}
+
+@test "a skill the Skills CLI cannot find fails as not installed although it exits 0" {
+  write_skill_config
+  write_lock_entries "$TEST_HOME/.agents/.skill-lock.json" aaaa other
+
+  # The Skills CLI's own words on sol, with exit status 0.
+  RIG_TEST_SKILLS_UPDATE_SAYS='No installed skills found matching: caveman' run "$RIG" upgrade
+
+  [ "$status" -eq 1 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tfailed\tnot-installed' || false
+  grep -Fq '"reason": "not-installed"' "$TEST_HOME/state/last-upgrade.json"
+
+  rm "$TEST_HOME/.agents/.skill-lock.json"
+  RIG_TEST_SKILLS_UPDATE_SAYS='No installed skills found matching: caveman' run "$RIG" upgrade
+
+  [ "$status" -eq 1 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tfailed\tnot-installed' || false
+}
+
+@test "a skill the Skills CLI leaves unchanged is skipped as current" {
+  write_skill_config
+  write_lock_entries "$TEST_HOME/.agents/.skill-lock.json" aaaa caveman
+
+  RIG_TEST_SKILLS_UPDATE_SAYS='✓ All global skills are up to date' run "$RIG" upgrade
+
+  [ "$status" -eq 0 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tskipped\tcurrent' || false
+  grep -F 'update caveman --global --yes' "$SKILLS_LOG"
+  ! grep -Fq '"item": "skill:caveman"' "$TEST_HOME/state/last-upgrade.json" || false
+}
+
+@test "a Skills CLI update that exits nonzero fails with its exit status" {
+  write_skill_config
+  write_lock_entries "$TEST_HOME/.agents/.skill-lock.json" aaaa caveman
+
+  RIG_TEST_SKILLS_UPDATE_EXIT=1 run "$RIG" upgrade
+
+  [ "$status" -eq 1 ]
+  rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tfailed\texit:1' || false
 }
 
 @test "apply orders tools skills resources and no lifecycle removes deselected skills" {
@@ -331,6 +379,22 @@ write_skills_lock() {
     '      "commit": "47c61be2d10a354f0c5cbe2b90959d24c06b16c6",' \
     '      "skillPath": "skills/caveman/SKILL.md"' '    }' '  },' \
     '  "dismissed": {"caveman": {"ref": "decoy"}}' '}' >"$TEST_HOME/.agents/.skill-lock.json"
+}
+
+# A Skills CLI global lock at FILE whose named skills all carry folder HASH.
+write_lock_entries() {
+  local file=$1 hash=$2 name separator=
+  shift 2
+  mkdir -p "${file%/*}"
+  {
+    printf '%s\n' '{' '  "version": 3,' '  "skills": {'
+    for name in "$@"; do
+      printf '%s    "%s": {"source": "fixture/%s", "sourceType": "github", "skillFolderHash": "%s"}' \
+        "$separator" "$name" "$name" "$hash"
+      separator=$',\n'
+    done
+    printf '\n%s\n' '  },' '  "dismissed": {}' '}'
+  } >"$file"
 }
 
 @test "skill version validates only as a release version or full commit on skills-cli without a source suffix" {
@@ -552,9 +616,12 @@ write_skills_lock() {
   rig_test_report_contains "$output" $'skill:archify\tskills-cli\tplanned\tupgrade' || false
 
   : >"$SKILLS_LOG"
-  run "$RIG" upgrade
+  write_lock_entries "$TEST_HOME/.agents/.skill-lock.json" aaaa caveman archify
+  write_lock_entries "$BATS_TEST_TMPDIR/updated-lock.json" bbbb caveman archify
+  RIG_TEST_SKILLS_UPDATED_LOCK=$BATS_TEST_TMPDIR/updated-lock.json run "$RIG" upgrade
   [ "$status" -eq 0 ]
   rig_test_report_contains "$output" $'skill:caveman\tskills-cli\tskipped\tpinned:v3.2.0' || false
+  rig_test_report_contains "$output" $'skill:archify\tskills-cli\tcompleted\tupgrade' || false
   grep -F 'update archify --global --yes' "$SKILLS_LOG"
   ! grep -F 'update caveman' "$SKILLS_LOG" || false
 }

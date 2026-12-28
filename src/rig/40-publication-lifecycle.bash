@@ -578,6 +578,107 @@ rig_execute_lifecycle_task() {
   fi
 }
 
+# A native upgrade that exits 0 has not necessarily changed anything: a Skills
+# CLI that finds no such skill, or a manager whose tool is already current, also
+# exits 0. Rig therefore reads a bounded, structured fingerprint of the one task
+# before and after the native command and reports the effect, not the status.
+# Sets RIG_UPGRADE_FINGERPRINT_STATE to present (with RIG_UPGRADE_FINGERPRINT as
+# the evidence), absent (the provider does not have it installed) or unknown
+# (no structured signal, or the read failed), and never fails. Homebrew and the
+# App Store decide currency before dispatch from their outdated lists, so they
+# report unknown here and keep that earlier verdict.
+rig_upgrade_fingerprint() {
+  local provider binding adapter kind locator identity name evidence index wanted line
+  local -a names
+
+  provider=$1
+  binding=$2
+  RIG_UPGRADE_FINGERPRINT_STATE=unknown
+  RIG_UPGRADE_FINGERPRINT=
+  case "$binding" in
+    skill.*)
+      # The Skills CLI's global lock records each installed skill's folder hash
+      # and commit, and the CLI rewrites an entry only when it changes the skill.
+      rig_skill_source_name "${binding#skill.}" || return 0
+      rig_owner_fold_case "$RIG_VALUE"
+      wanted=$RIG_VALUE
+      RIG_SKILLS_LOCK_LOADED=0
+      rig_skills_cli_load_lock
+      case "$RIG_SKILLS_LOCK_STATUS" in
+        ok) ;;
+        lock-missing) RIG_UPGRADE_FINGERPRINT_STATE=absent; return 0 ;;
+        *) return 0 ;;
+      esac
+      RIG_UPGRADE_FINGERPRINT_STATE=absent
+      index=0
+      while [ "$index" -lt "${#RIG_SKILLS_LOCK_NAMES[@]}" ]; do
+        rig_owner_fold_case "${RIG_SKILLS_LOCK_NAMES[$index]}"
+        if [ "$RIG_VALUE" = "$wanted" ]; then
+          RIG_UPGRADE_FINGERPRINT_STATE=present
+          RIG_UPGRADE_FINGERPRINT=${RIG_SKILLS_LOCK_ENTRIES[$index]-}
+          return 0
+        fi
+        index=$((index + 1))
+      done
+      return 0
+      ;;
+    '') return 0 ;;
+  esac
+  rig_provider_adapter "$provider" || return 0
+  adapter=$RIG_VALUE
+  rig_get_value "$binding" kind || return 0
+  kind=$RIG_VALUE
+  rig_get_value "$binding" locator || return 0
+  locator=$RIG_VALUE
+  case "$adapter:$kind" in
+    mise:tool)
+      # mise which resolves the active installation path, which names its version.
+      rig_mise_observation_executables "$binding" "$locator" || return 0
+      names=("${RIG_OBSERVE_EXECUTABLES[@]}")
+      evidence=
+      for name in "${names[@]}"; do
+        rig_prepare_builtin_invocation observe "$binding" "$provider" "$name" || return 0
+        rig_capture_invocation "$RIG_EXECUTABLE" </dev/null 2>/dev/null
+        case "$RIG_NATIVE_STATUS" in
+          0) evidence="${evidence}${RIG_CAPTURED_OUTPUT}"$'\n' ;;
+          1) RIG_UPGRADE_FINGERPRINT_STATE=absent; return 0 ;;
+          *) return 0 ;;
+        esac
+      done
+      RIG_UPGRADE_FINGERPRINT_STATE=present
+      RIG_UPGRADE_FINGERPRINT=$evidence
+      ;;
+    uv:tool)
+      # uv tool list names each tool with its installed version.
+      rig_prepare_builtin_invocation observe "$binding" "$provider" || return 0
+      rig_capture_invocation "$RIG_EXECUTABLE" </dev/null 2>/dev/null
+      [ "$RIG_NATIVE_STATUS" -eq 0 ] || return 0
+      rig_normalize_provider_identity "$adapter" "$kind" "$locator"
+      identity=$RIG_VALUE
+      RIG_UPGRADE_FINGERPRINT_STATE=absent
+      while IFS= read -r line; do
+        [ "${line%% *}" = "$identity" ] || continue
+        RIG_UPGRADE_FINGERPRINT_STATE=present
+        RIG_UPGRADE_FINGERPRINT=$line
+        return 0
+      done <<< "$RIG_CAPTURED_OUTPUT"
+      ;;
+    npm:global)
+      # npm list names the installed package with its version, and exits 1 without it.
+      rig_prepare_builtin_invocation observe "$binding" "$provider" || return 0
+      rig_capture_invocation "$RIG_EXECUTABLE" </dev/null 2>/dev/null
+      case "$RIG_NATIVE_STATUS" in
+        0)
+          RIG_UPGRADE_FINGERPRINT_STATE=present
+          RIG_UPGRADE_FINGERPRINT=$RIG_CAPTURED_OUTPUT
+          ;;
+        1) RIG_UPGRADE_FINGERPRINT_STATE=absent ;;
+      esac
+      ;;
+  esac
+  return 0
+}
+
 # Homebrew's own outdated lists, read once per upgrade so Rig plans and runs only
 # what is really outdated. Casks include the self-updating ones Homebrew would
 # otherwise hide. rig_homebrew_outdated sets RIG_OUTDATED_FORMULAE and
@@ -956,6 +1057,12 @@ rig_upgrade_wait_info() {
       RIG_WAIT_ACTION="Update it in the App Store, or run mas upgrade in a terminal."
       RIG_WAIT_COMMAND="mas upgrade"
       ;;
+    not-installed)
+      RIG_WAIT_KIND=failure
+      RIG_WAIT_LABEL="$item is not installed"
+      RIG_WAIT_ACTION="Run rig apply to install it; the next run then keeps it upgraded."
+      RIG_WAIT_COMMAND="rig apply"
+      ;;
     *)
       RIG_WAIT_KIND=failure
       RIG_WAIT_LABEL="$item did not upgrade"
@@ -1083,7 +1190,7 @@ rig_run_lifecycle_tasks() {
   local rows row outcome_result outcome_detail summary preflight_executable
   local waiting outdated_ready outdated_executable verdict adapter_kind kind_value locator_value
   local detail row_type ver_from ver_to extra_kind extra_name extra_from extra_to extra_reason declared extra_rows
-  local touched_tools
+  local touched_tools before_state before_fingerprint effect
 
   action=$1
   dry_run=$2
@@ -1264,6 +1371,9 @@ rig_run_lifecycle_tasks() {
     else
       progress_scope=declaration
       rig_progress_begin "$provider:$label" "$progress_scope"
+      rig_upgrade_fingerprint "$provider" "$binding"
+      before_state=$RIG_UPGRADE_FINGERPRINT_STATE
+      before_fingerprint=$RIG_UPGRADE_FINGERPRINT
       # Standard-input questions receive EOF in an unattended invocation.
       # Native programs may still use a terminal or another authentication surface.
       if [ "$RIG_UNATTENDED" -eq 1 ]; then
@@ -1272,7 +1382,28 @@ rig_run_lifecycle_tasks() {
         rig_execute_lifecycle_task "$action" "$provider" "$binding" "$executable"
       fi
       native_status=$?
+      effect=completed
       if [ "$native_status" -eq 0 ]; then
+        # A zero exit counts as completed only when something changed, or when
+        # the provider gives no structured signal to tell.
+        rig_upgrade_fingerprint "$provider" "$binding"
+        case "$before_state:$RIG_UPGRADE_FINGERPRINT_STATE" in
+          *:absent) effect=not-installed ;;
+          present:present) [ "$before_fingerprint" != "$RIG_UPGRADE_FINGERPRINT" ] || effect=current ;;
+        esac
+      fi
+      if [ "$native_status" -eq 0 ] && [ "$effect" = current ]; then
+        row=$(printf '%s\t%s\tskipped\tcurrent' "$label" "$provider")
+        printf '%s\n' "$row"
+        skipped=$((skipped + 1))
+        rig_progress_result skipped "$provider:$label" "$progress_scope"
+      elif [ "$native_status" -eq 0 ] && [ "$effect" = not-installed ]; then
+        row=$(printf '%s\t%s\tfailed\tnot-installed' "$label" "$provider")
+        printf '%s\n' "$row"
+        failed=$((failed + 1))
+        exit_code=1
+        rig_progress_result failed "$provider:$label" "$progress_scope"
+      elif [ "$native_status" -eq 0 ]; then
         row=$(printf '%s\t%s\tcompleted\t%s' "$label" "$provider" "$action")
         printf '%s\n' "$row"
         completed=$((completed + 1))

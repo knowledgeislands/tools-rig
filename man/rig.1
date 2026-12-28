@@ -583,6 +583,15 @@ does not list are skipped as
 .BR current ,
 even under
 .BR \-\-dry-run .
+A uv, mise, npm or Skills CLI task that exits 0 is reported by its effect, read
+from the provider's own record before and after: unchanged is skipped as
+.BR current ,
+missing afterwards is
+.B failed
+with
+.BR not-installed ,
+and only a change is
+.BR completed .
 A cask whose application is open, or whose installer needs a person, is reported
 as
 .B waiting

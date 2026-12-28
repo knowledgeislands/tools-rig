@@ -22,7 +22,7 @@ Every `rig upgrade` run that is not a dry run, attended or unattended, replaces 
 
 - `finished_at` is the run's UTC time, `host` the machine, `schema` the file's version (1). A nightly run keeps the file within about 24 hours of the truth, and older after a missed run, so show `finished_at` beside anything you read from it.
 - `rig upgrade --json` prints the same `waiting` and `completed` rows, with the same members, under a top-level `upgrade` member, beside its existing `sections` and `report`; a dry run lists the rows it can already see.
-- `completed` lists what the run upgraded, with `from` and `to` versions (null when the provider reports none).
+- `completed` lists what the run upgraded, with `from` and `to` versions (null when the provider reports none). A target that was already current is not listed, and a target its manager does not have installed is listed under `waiting` as a `failure` with reason `not-installed` and command `rig apply`.
 - `waiting` lists everything the run could not finish without a person, each with a `kind`: `open-app` (the app is running and Rig never quits it), `installer-password` (a cask whose installer asks for a password), `interactive-app-store` (a Mac App Store update) or `failure`. Each also carries a plain `label`, the `reason` Rig printed, one sentence of `action` and a `command` to run, or null.
 
 Rig also upgrades outdated Homebrew formulae and casks that no declaration names, and self-updating casks that Homebrew lists as outdated, when their app is not running. It never runs `brew cleanup` or `brew autoremove`.

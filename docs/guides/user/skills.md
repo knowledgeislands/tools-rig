@@ -111,7 +111,7 @@ rig apply --scope skills --dry-run
 rig apply --scope skills
 ```
 
-Full application orders tools → skills → resources. Apply installs a `skills-cli` skill only when it is not already present as declared, so a present skill is never reinstalled or quietly advanced. `rig upgrade --dry-run` previews explicit Skills CLI updates, and `rig upgrade` advances selected `skills-cli` skills other than pinned ones. When the Skills CLI itself is not installed, each `skills-cli` skill is reported as `unavailable` and the rest of the update still runs. Maintenance, cleanup, and profile selection never remove a skill.
+Full application orders tools → skills → resources. Apply installs a `skills-cli` skill only when it is not already present as declared, so a present skill is never reinstalled or quietly advanced. `rig upgrade --dry-run` previews explicit Skills CLI updates, and `rig upgrade` advances selected `skills-cli` skills other than pinned ones. It reads the skill's entry in the Skills CLI's global lock before and after `skills update`: an unchanged entry is `skipped` with `current`, and a skill missing from the lock the Skills CLI reads is `failed` with `not-installed`, although the Skills CLI exits 0 in both cases. When the Skills CLI itself is not installed, each `skills-cli` skill is reported as `unavailable` and the rest of the update still runs. Maintenance, cleanup, and profile selection never remove a skill.
 
 ## Publish only deliberate metadata
 

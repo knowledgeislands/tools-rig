@@ -640,11 +640,12 @@ rig_skills_cli_lock_path() {
 
 # Read the installed ref of each global skill from the Skills CLI lock, bounded
 # and without invoking anything. `skills list --json` reports no ref; the lock
-# records `ref` only when an install named one.
+# records `ref` only when an install named one. Each entry's raw text is kept
+# too, so an upgrade can tell whether the Skills CLI changed it.
 rig_skills_cli_load_lock() {
   local path size text index character quoted escaped depth token last_string key top object
   local in_skills entry ref ref_re version_re lock_version
-  local -a names refs
+  local -a names refs entries
 
   [ "$RIG_SKILLS_LOCK_LOADED" -eq 0 ] || return 0
   RIG_SKILLS_LOCK_LOADED=1
@@ -665,6 +666,7 @@ rig_skills_cli_load_lock() {
   version_re='"version"[[:space:]]*:[[:space:]]*([0-9]+)'
   names=()
   refs=()
+  entries=()
   index=0
   quoted=0
   escaped=0
@@ -707,6 +709,7 @@ rig_skills_cli_load_lock() {
             [[ "$object" =~ $ref_re ]] && ref=${BASH_REMATCH[1]}
             names[${#names[@]}]=$entry
             refs[${#refs[@]}]=$ref
+            entries[${#entries[@]}]=$object
           elif [ "$depth" -eq 2 ] && [ "$in_skills" -eq 1 ]; then
             in_skills=2
           fi
@@ -725,6 +728,7 @@ rig_skills_cli_load_lock() {
   [ "$lock_version" -ge 3 ] || { RIG_SKILLS_LOCK_STATUS='lock-unsupported'; return 0; }
   RIG_SKILLS_LOCK_NAMES=("${names[@]+"${names[@]}"}")
   RIG_SKILLS_LOCK_REFS=("${refs[@]+"${refs[@]}"}")
+  RIG_SKILLS_LOCK_ENTRIES=("${entries[@]+"${entries[@]}"}")
   RIG_SKILLS_LOCK_STATUS=ok
 }
 

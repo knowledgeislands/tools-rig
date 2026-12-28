@@ -34,8 +34,18 @@ case "${0##*/}:$1" in
 esac
 printf '%s\t' "${0##*/}" >>"$RIG_TEST_LOG"
 printf '%s\n' "$*" >>"$RIG_TEST_LOG"
-case "${0##*/}:$1" in
-  mise:which|npm:list) exit 1 ;;
+# Each read reports the tool missing until a native mutation has installed or
+# upgraded it, so an upgrade changes what the next read sees.
+case "${0##*/}:$*" in
+  'uv:tool list')
+    if grep -q "^uv"$'\t'"tool upgrade ruff$" "$RIG_TEST_LOG"; then printf 'ruff v2.0.0\n- ruff\n'; fi
+    exit 0 ;;
+  mise:which*)
+    grep -q "^mise"$'\t'"upgrade node$" "$RIG_TEST_LOG" || exit 1
+    printf '/fixture/mise/installs/node/2.0.0/bin/node\n' ;;
+  npm:list*)
+    grep -q "^npm"$'\t'"install --global typescript$" "$RIG_TEST_LOG" || exit 1
+    printf '/fixture/lib\n`-- typescript@2.0.0\n' ;;
 esac
 SCRIPT
   chmod +x "$FAKE_BIN/$provider"
@@ -662,6 +672,10 @@ SCRIPT
   cat >"$FAKE_BIN/uv" <<SCRIPT
 #!/usr/bin/env bash
 [ "\$*" != 'tool dir' ] || { printf '%s\\n' '$BATS_TEST_TMPDIR/uv-tools'; exit 0; }
+if [ "\$*" = 'tool list' ]; then
+  ! grep -q 'tool install --reinstall' "\$RIG_TEST_LOG" 2>/dev/null || printf '%s\\n' 'ruff v1.0.0' '- ruff'
+  exit 0
+fi
 printf 'uv\\t%s\\n' "\$*" >>"\$RIG_TEST_LOG"
 SCRIPT
   chmod +x "$FAKE_BIN/uv"
@@ -669,8 +683,99 @@ SCRIPT
   run run_rig upgrade
 
   [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'ruff\tuv\tcompleted\tupgrade' || false
   grep -Fqx $'uv\ttool install --reinstall --python-preference only-managed ruff[format]' "$CALL_LOG"
   ! grep -Fq 'tool upgrade ruff' "$CALL_LOG" || false
+}
+
+# A uv, mise and npm fixture whose installed versions live in files beside it.
+# $1 is what each upgrade does to the version: keep, bump or fail:STATUS. A
+# version file holding `absent` makes that tool missing to every read.
+write_versioned_fixture() {
+  local effect=$1 manager
+
+  for manager in uv mise npm; do
+    printf '%s\n' 1.0.0 >"$FAKE_BIN/$manager.version"
+    cat >"$FAKE_BIN/$manager" <<SCRIPT
+#!/usr/bin/env bash
+version=\$(cat "$FAKE_BIN/$manager.version")
+case "$manager:\$*" in
+  'uv:tool dir') exit 0 ;;
+  'uv:tool list')
+    [ "\$version" = absent ] || printf '%s\n' "ruff v\$version" '- ruff'
+    exit 0 ;;
+  mise:which*)
+    [ "\$version" != absent ] || exit 1
+    printf '%s\n' "/fixture/mise/installs/node/\$version/bin/node"
+    exit 0 ;;
+  npm:list*)
+    [ "\$version" != absent ] || exit 1
+    printf '%s\n' /fixture/lib "\\\`-- typescript@\$version"
+    exit 0 ;;
+esac
+printf '%s\t%s\n' "$manager" "\$*" >>"\$RIG_TEST_LOG"
+cat "$FAKE_BIN/$manager.says" 2>/dev/null
+case "$effect" in
+  bump) [ "\$version" = absent ] || printf '%s\n' 2.0.0 >"$FAKE_BIN/$manager.version" ;;
+  fail:*) exit ${effect#fail:} ;;
+esac
+exit 0
+SCRIPT
+    chmod +x "$FAKE_BIN/$manager"
+  done
+}
+
+@test "an upgrade that leaves the installed version alone is skipped as current" {
+  write_versioned_fixture keep
+  # mise's own words on sol when nothing was newer.
+  printf '%s\n' 'mise All tools are up to date' >"$FAKE_BIN/mise.says"
+
+  run run_rig upgrade
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'ruff\tuv\tskipped\tcurrent' || false
+  rig_test_report_contains "$output" $'node\tmise\tskipped\tcurrent' || false
+  rig_test_report_contains "$output" $'typescript\tnpm\tskipped\tcurrent' || false
+  grep -Fqx $'mise\tupgrade node' "$CALL_LOG"
+  ! grep -Eq '"item": "(ruff|node|typescript)"' "$STATE_HOME/last-upgrade.json" || false
+}
+
+@test "an upgrade that changes the installed version is completed" {
+  write_versioned_fixture bump
+
+  run run_rig upgrade
+
+  [ "$status" -eq 0 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'ruff\tuv\tcompleted\tupgrade' || false
+  rig_test_report_contains "$output" $'node\tmise\tcompleted\tupgrade' || false
+  rig_test_report_contains "$output" $'typescript\tnpm\tcompleted\tupgrade' || false
+  grep -Fq '"item": "node", "provider": "mise", "type": "mise"' "$STATE_HOME/last-upgrade.json"
+}
+
+@test "an upgrade of a tool the manager does not have fails as not installed" {
+  write_versioned_fixture keep
+  printf '%s\n' absent >"$FAKE_BIN/uv.version"
+  printf '%s\n' absent >"$FAKE_BIN/mise.version"
+
+  run run_rig upgrade
+
+  [ "$status" -eq 1 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'ruff\tuv\tfailed\tnot-installed' || false
+  rig_test_report_contains "$output" $'node\tmise\tfailed\tnot-installed' || false
+  rig_test_report_contains "$output" $'typescript\tnpm\tskipped\tcurrent' || false
+  grep -Fq '"reason": "not-installed"' "$STATE_HOME/last-upgrade.json"
+  grep -Fq '"command": "rig apply"' "$STATE_HOME/last-upgrade.json"
+}
+
+@test "a native upgrade that exits nonzero still fails with its exit status" {
+  write_versioned_fixture fail:4
+
+  run run_rig upgrade
+
+  [ "$status" -eq 1 ] || { printf '%s\n' "$output" >&3; false; }
+  rig_test_report_contains "$output" $'ruff\tuv\tfailed\texit:4' || false
+  rig_test_report_contains "$output" $'node\tmise\tfailed\texit:4' || false
+  rig_test_report_contains "$output" $'typescript\tnpm\tfailed\texit:4' || false
 }
 
 write_brew_all_fixture() {
